@@ -340,7 +340,7 @@ public class AlbumImageDifferGen
 		double averageDiff = (double) totalDiff / (image1.getWidth () * image1.getHeight ());
 		if (_debug) {
 			_log.debug ("AlbumImageDifferGen.createImageDiff: image3: totalDiff: " + totalDiff);
-			_log.debug ("AlbumImageDifferGen.createImageDiff: image3: averageDiff: " + averageDiff);
+			_log.debug ("AlbumImageDifferGen.createImageDiff: image3: averageDiff: " + averageDiff + " <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<");
 		}
 
 		if (imageDiff != null) {

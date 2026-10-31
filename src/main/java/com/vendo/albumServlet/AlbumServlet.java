@@ -377,7 +377,7 @@ public class AlbumServlet extends HttpServlet {
 //			   .append (inputElement ("EXIF Date Index", "exifDateIndex", form.getExifDateIndex (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Max StdDev", "maxStdDev", form.getMaxStdDev (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Large Album*", "minImagesToFlagAsLargeAlbum", form.getMinImagesToFlagAsLargeAlbum (), numberFieldWidth, false)).append (_spacing).append (NL)
-			   .append (inputElement ("Near BorW*", "colorNearlyBlackOrWhite", form.getColorNearlyBlackOrWhite (), numberFieldWidth, false)).append (_spacing).append (NL)
+			   .append (inputElement ("Min Res(MP)", "minResolutionToDisplayMP", form.getMinResolutionToDisplayMP (), numberFieldWidth, false)).append (_spacing).append (NL)
 //			   .append (inputElement ("Folder", "rootFolder", form.getRootFolder (), 4, false)).append (_spacing).append (NL)
 
 //			   .append (inputElement ("", "slice", 1, 0, false)) //form submit always sets slice to 1
@@ -390,8 +390,9 @@ public class AlbumServlet extends HttpServlet {
 			   .append (checkbox ("Ignore Bytes", "ignoreBytes", form.getIgnoreBytes ())).append (_spacing).append (NL)
 			   .append (checkbox ("EXIF Dates", "useExifDates", form.getUseExifDates ())).append (_spacing).append (NL)
 			   .append (checkbox ("Use Case", "useCase", form.getUseCase ())).append (_spacing).append (NL)
-			   .append (checkbox ("Clear Image Cache", AlbumFormInfo._ClearImageCacheParam, false /* always reset to false */)).append (_spacing).append (NL)
-			   .append (checkbox ("Clear Dup Cache", AlbumFormInfo._ClearDupCacheParam, false /* always reset to false */))//.append (_spacing).append (NL)
+//			   .append (checkbox ("Clear Image Cache", AlbumFormInfo._ClearImageCacheParam, false /* always reset to false */)).append (_spacing).append (NL)
+//			   .append (checkbox ("Clear Dup Cache", AlbumFormInfo._ClearDupCacheParam, false /* always reset to false */))//.append (_spacing).append (NL)
+			   .append (inputElement ("Near BorW*", "colorNearlyBlackOrWhite", form.getColorNearlyBlackOrWhite (), numberFieldWidth, false)).append (_spacing).append (NL)
 //			   .append (checkbox ("Debug", "debug", AlbumFormInfo._Debug))
 			   .append ("</TD>").append (NL)
 			   .append ("</TR>").append (NL)

@@ -24,7 +24,7 @@ public enum AlbumSortType {
 
 	///////////////////////////////////////////////////////////////////////////
 	AlbumSortType (String name, boolean isVisibleInUi, boolean propagateValueToDrillDowns, boolean comparatorUsesAlbumImageCache) {
-		value = new AlbumStringPair (name, "by" + name.replaceAll("\\s", ""));
+		value = new AlbumStringPair (name, "by" + name.replaceAll("\\W", ""));
 		this.isVisibleInUi = isVisibleInUi;
 		this.propagateValueToDrillDowns = propagateValueToDrillDowns;
 		this.comparatorUsesAlbumImageCache = comparatorUsesAlbumImageCache;
@@ -93,7 +93,7 @@ public enum AlbumSortType {
 			}
 		}
 
-		throw new RuntimeException ("AlbumSortType.getValue: invalid symbol \"" + symbol + "\"");
+		throw new IllegalArgumentException("AlbumSortType: invalid value \"" + symbol + "\"");
 	}
 
 

@@ -2,6 +2,8 @@
 
 package com.vendo.albumServlet;
 
+import com.vendo.vendoUtils.VendoUtils;
+
 import java.util.*;
 
 //import org.apache.logging.log4j.*;
@@ -10,15 +12,15 @@ import java.util.*;
 public enum AlbumSkipType {
 
 	//Enum (name, propagateValueToDrillDowns)
-	SkipNone ("None", false),
-	SkipFirst ("First", false),
-	SkipLast ("Last", false),
-	SkipFirstAndLast ("First And Last", false),
-	SkipAllButFirstAndLast ("All But First And Last", false);
+	SkipNone ("Skip None", false),
+	SkipFirst ("Skip First", false),
+	SkipLast ("Skip Last", false),
+	SkipFirstAndLast ("Skip First And Last", false),
+	SkipAllButFirstAndLast ("Skip All But First And Last", false);
 
 	///////////////////////////////////////////////////////////////////////////
 	AlbumSkipType (String name, boolean propagateValueToDrillDowns) {
-		value = new AlbumStringPair (name, "skip" + name.replaceAll("\\s", ""));
+		value = new AlbumStringPair (name, VendoUtils.lowerCaseFirstChar(name).replaceAll("\\W", ""));
 		this.propagateValueToDrillDowns = propagateValueToDrillDowns;
 	}
 
@@ -66,7 +68,7 @@ public enum AlbumSkipType {
 			}
 		}
 
-		throw new RuntimeException ("AlbumSkipType.getValue: invalid symbol \"" + symbol + "\"");
+		throw new IllegalArgumentException("AlbumSkipType: invalid value \"" + symbol + "\"");
 	}
 
 

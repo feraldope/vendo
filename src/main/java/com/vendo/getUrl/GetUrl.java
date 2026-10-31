@@ -348,6 +348,9 @@ public class GetUrl {
 
 		if (_fromFilename != null) {
 			readFromFromFile();
+
+			long uniqueLinesReadFromFile = _fromFileContents.stream().distinct().count();
+			VendoUtils.printWithColor(_highlightColor, uniqueLinesReadFromFile + " unique lines read from file");
 		}
 
 		if (!parseModel()) {
@@ -1572,6 +1575,11 @@ public class GetUrl {
 			double totalBitsPerSec = 8 * totalBytes / totalSeconds;
 
 			String memoryStatistics = showMemoryStatistics ? ", " + VendoUtils.getMemoryStatistics() : "";
+
+			if (_fromFilename != null) {
+				long uniqueLinesReadFromFile = _fromFileContents.stream().distinct().count();
+				System.out.println(uniqueLinesReadFromFile + " unique lines read from file");
+			}
 
 			System.out.println(_records.size() + " items downloaded, " +
 					VendoUtils.unitSuffixScaleBytes(totalBytes, 0) + ", " +

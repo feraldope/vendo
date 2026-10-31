@@ -2,21 +2,23 @@
 
 package com.vendo.albumServlet;
 
+import com.vendo.vendoUtils.VendoUtils;
+
 import java.util.*;
 
 //import org.apache.logging.log4j.*;
 
 
 public enum AlbumDuplicateHandling {
-	SelectNone ("Select None",                    	Mode.IsForSelecting),
-	SelectFirst ("Select First",                      Mode.IsForSelecting), //select first image in pair
-	SelectSecond ("Select Second",                    Mode.IsForSelecting), //select second image in pair
-	SelectSmaller ("Select Smaller",                  Mode.IsForSelecting), //select the smaller image
-	SelectSmallerFirst ("Select Smaller / First",     Mode.IsForSelecting), //select the smaller image, or first in pair if same size
-	SelectSmallerSecond ("Select Smaller / Second",   Mode.IsForSelecting), //select the smaller image, or second in pair if same size
-	ShowOnlyMisMatchByPixelsAll ("Show Only Mis-match By Pixels (All)", 	Mode.IsForShowing),   //only show duplicates that are mis-matched by pixels size
-	ShowOnlyMisMatchByPixelsLeft ("Show Only Mis-match By Pixels (L>R)",  Mode.IsForShowing),   //only show duplicates that are mis-matched by pixels size
-	ShowOnlyMisMatchByPixelsRight ("Show Only Mis-match By Pixels (R>L)", Mode.IsForShowing);   //only show duplicates that are mis-matched by pixels size
+	SelectNone ("Select None",                      Mode.IsForSelecting),
+	SelectFirst ("Select First",                    Mode.IsForSelecting), //select first image in pair
+	SelectSecond ("Select Second",                  Mode.IsForSelecting), //select second image in pair
+	SelectSmaller ("Select Smaller",                Mode.IsForSelecting), //select the smaller image
+	SelectSmallerFirst ("Select Smaller / First",   Mode.IsForSelecting), //select the smaller image, or first in pair if same size
+	SelectSmallerSecond ("Select Smaller / Second", Mode.IsForSelecting), //select the smaller image, or second in pair if same size
+	ShowOnlyMisMatchByPixelsAll ("Show Only Mismatch By Pixels (All)",   Mode.IsForShowing),   //only show duplicates that are mismatched by pixels size
+	ShowOnlyMisMatchByPixelsLeft ("Show Only Mismatch By Pixels (L>R)",  Mode.IsForShowing),   //only show duplicates that are mismatched by pixels size
+	ShowOnlyMisMatchByPixelsRight ("Show Only Mismatch By Pixels (R>L)", Mode.IsForShowing);   //only show duplicates that are mismatched by pixels size
 
 	public enum Mode {
 		IsForSelecting, //enums with this mode are used for selecting which duplicate images will be DELETED
@@ -25,8 +27,7 @@ public enum AlbumDuplicateHandling {
 
 	///////////////////////////////////////////////////////////////////////////
 	AlbumDuplicateHandling(String name, Mode mode) {
-		String prefix = Mode.IsForSelecting == mode ? "select" : "show";
-		value = new AlbumStringPair (name, prefix + name.replaceAll("\\s", ""));
+		value = new AlbumStringPair (name, VendoUtils.lowerCaseFirstChar(name).replaceAll("\\W", ""));
 		this.mode = mode;
 	}
 
@@ -84,7 +85,7 @@ public enum AlbumDuplicateHandling {
 			}
 		}
 
-		throw new RuntimeException ("AlbumDuplicateHandling.getValue: invalid symbol \"" + symbol + "\"");
+		throw new IllegalArgumentException("AlbumDuplicateHandling: invalid value \"" + symbol + "\"");
 	}
 
 

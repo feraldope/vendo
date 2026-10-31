@@ -396,25 +396,21 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getSubFolder ()
-	{
+	public String getSubFolder () {
 		return getSubFolder(false);
 	}
-	public String getSubFolder (boolean prependRootFolder)
-	{
+	public String getSubFolder (boolean prependRootFolder) {
 		return (prependRootFolder ? _defaultRootFolder + "\\" : "") + _subFolder;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getImagePath ()
-	{
+	public String getImagePath () {
 		return _imagePath;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized File getFile ()
-	{
+	public synchronized File getFile () {
 		if (_file == null) {
 			_file = new File (getImagePath (), getNameWithExt ());
 		}
@@ -423,65 +419,55 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public long getNumBytes ()
-	{
+	public long getNumBytes () {
 		return _numBytes;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public long getNumBytesOnDisk () //ostensibly this is a better metric when aggregating many images
-	{
+	public long getNumBytesOnDisk () { //ostensibly this is a better metric when aggregating many images
 		final long bytesPerPhysicalSector = 4096; //hardcoded - to get this value on Windows, run: fsutil fsinfo ntfsinfo D:
 
 		return bytesPerPhysicalSector * (_numBytes + bytesPerPhysicalSector) / bytesPerPhysicalSector;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int getWidth ()
-	{
+	public int getWidth () {
 		return _width;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int getHeight ()
-	{
+	public int getHeight () {
 		return _height;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int getScaledWidth ()
-	{
+	public int getScaledWidth () {
 		return _scaledWidth;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int getScaledHeight ()
-	{
+	public int getScaledHeight () {
 		return _scaledHeight;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-//	public int getScale ()
-//	{
+//	public int getScale () {
 //		return _scale;
 //	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getScaleString ()
-	{
+	public String getScaleString () {
 		return _scale < 0 ? "??" : _scale + "%";
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public long getModified ()
-	{
+	public long getModified () {
 		return _modified;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized String getModifiedString ()
-	{
+	public synchronized String getModifiedString () {
 		if (_modifiedString == null) {
 			_modifiedString = _dateFormat.format (new Date (getModified ()));
 		}
@@ -489,33 +475,24 @@ public class AlbumImage implements Comparable<AlbumImage>
 		return _modifiedString;
 	}
 
-/*TODO - fix this
+//TODO - fix this
 	///////////////////////////////////////////////////////////////////////////
-	public int getCount ()
-	{
-		return _count;
-	}
-
-	public void setCount (int count)
-	{
-		_count = count;
-	}
-*/
+//	public int getCount () {
+//		return _count;
+//	}
+//
+//	public void setCount (int count) {
+//		_count = count;
+//	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getPixelDimensionsAsString() //always [larger]x[smaller] - ignores orientation
-	{
-		if (getWidth() >= getHeight()) {
-			return "" + getWidth() + "x" + getHeight();
-		} else {
-			return "" + getHeight() + "x" + getWidth();
-		}
+	public String getPixelDimensionsAsString() { //width x height
+		return getWidth() + "x" + getHeight();
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized long getPixels ()
-	{
+	public synchronized long getPixels () {
 		if (_pixels == -1) {
 			_pixels = (long) getWidth () * (long) getHeight ();
 		}
@@ -524,16 +501,14 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int compareToByPixels (AlbumImage other)
-	{
+	public int compareToByPixels (AlbumImage other) {
 		return AlbumImages.compareToWithSlop (getPixels(), other.getPixels(), true, AlbumFormInfo._slopPercent);
 	}
 
 //obsolete - not as useful as I thought
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-//	public synchronized long getBytesPerPixel () //really bytes squared per pixel
-//	{
+//	public synchronized long getBytesPerPixel () { //really bytes squared per pixel
 //		if (_bytesPerPixel == -1) {
 ////			double bytesPerPixel = 1000. * getNumBytes() / (getWidth () * getHeight ());
 //			double bytesPerPixel = (double) getNumBytes() * (double) getNumBytes() / ((double) getWidth () * (double) getHeight ());
@@ -545,8 +520,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized AlbumOrientation getOrientation ()
-	{
+	public synchronized AlbumOrientation getOrientation () {
 		if (_orientation == AlbumOrientation.ShowAny) {
 			_orientation = AlbumOrientation.getOrientation (getWidth (), getHeight ());
 		}
@@ -555,14 +529,12 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public boolean matchOrientation (AlbumOrientation orientation)
-	{
+	public boolean matchOrientation (AlbumOrientation orientation) {
 		return orientation == AlbumOrientation.ShowAny || orientation == getOrientation ();
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public boolean isRgbDatExpectedSize (int size)
-	{
+	public boolean isRgbDatExpectedSize (int size) {
 		if (getOrientation () == AlbumOrientation.ShowAny) {
 			//if we do not know the orientation, verify that the size is one of the valid values
 			return size == _RgbDatSizeSquare || size == _RgbDatSizeRectagular;
@@ -576,8 +548,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
 	//currently only used by AlbumImageComparator#compare, for sorting for doDup
-	public synchronized long getRgbHash ()
-	{
+	public synchronized long getRgbHash () {
 		if (_rgbHash == -1) {
 			_rgbHash = getRgbData ().hashCode ();
 		}
@@ -587,8 +558,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-//	public synchronized int getRandom ()
-//	{
+//	public synchronized int getRandom () {
 //		if (_random == -1) {
 //			_random = Math.abs (_randomGenerator.nextInt ());
 //		}
@@ -598,8 +568,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//used for de-dup'ing
-	public String getRgbData ()
-	{
+	public String getRgbData () {
 		if (_rgbData == null || _rgbData.length () == 0) {
 			_log.debug ("AlbumImage.getRgbData: _rgbData not initialized for \"" + getName () + "\"");
 //			throw new RuntimeException ("AlbumImage.getRgbData: _rgbData not initialized for \"" + getName () + "\"");
@@ -611,8 +580,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	///////////////////////////////////////////////////////////////////////////
 	//calculate min and max values on demand and cache
 //TODO - move this to database?
-	public synchronized boolean isImageNearlyBlackOrWhite (AlbumFormInfo form)
-	{
+	public synchronized boolean isImageNearlyBlackOrWhite (AlbumFormInfo form) {
 		if (_rgbMinColor < 0 || _rgbMaxColor < 0) {
 			final int bytesPerInteger = 8;
 			int numInts = getRgbData().length() / bytesPerInteger;
@@ -635,22 +603,19 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static boolean isValidImageName (String name) //name without extension
-	{
+	public static boolean isValidImageName (String name) { //name without extension
 		final Pattern goodPattern = Pattern.compile ("^[A-Za-z]{2,}\\d{2,}-\\d{2,}$"); //regex - match: [2 or more alpha][2 or more digits][dash][2 or more digits]
 
 		return goodPattern.matcher (name).matches ();
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getRgbDatFileNameWithExt ()
-	{
+	public String getRgbDatFileNameWithExt () {
 		return getImagePath() + VendoUtils.appendSystemSlash(AlbumFormInfo._RgbDataFolder) + getName () + AlbumFormInfo._RgbDataExtension;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public /*synchronized*/ ByteBuffer readScaledImageData ()
-	{
+	public /*synchronized*/ ByteBuffer readScaledImageData () {
 //		AlbumProfiling.getInstance ().enter (5); //don't profile; this is called by threads
 
 		String rgbDatFileNameWithExt = getRgbDatFileNameWithExt ();
@@ -696,8 +661,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public void calculateScaledImageDataStatistics (ByteBuffer scaledImageData, String nameWithExt)
-	{
+	public void calculateScaledImageDataStatistics (ByteBuffer scaledImageData, String nameWithExt) {
 //		AlbumProfiling.getInstance ().enter (5); //don't profile; this is called by threads
 //TODO - calculateScaledImageDataStatistics is also called during RGB file creation, and some of this is not needed
 
@@ -733,8 +697,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static VPair<Integer, Integer> getScaledImageDiff (ByteBuffer buffer1, ByteBuffer buffer2)
-	{
+	public static VPair<Integer, Integer> getScaledImageDiff (ByteBuffer buffer1, ByteBuffer buffer2) {
 //		AlbumProfiling.getInstance ().enter (5); //too expensive
 
 		final VPair<Integer, Integer> errorPair = VPair.of (Integer.MAX_VALUE, Integer.MAX_VALUE);
@@ -784,8 +747,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static boolean acceptDiff (int averageDiff, int stdDev, int maxRgbDiffs, int maxStdDev)
-	{
+	public static boolean acceptDiff (int averageDiff, int stdDev, int maxRgbDiffs, int maxStdDev) {
 		if (maxRgbDiffs < 1) { //if value drops below 1, it messes up the following logic
 			maxRgbDiffs = 1;
 		}
@@ -795,8 +757,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public synchronized void createRgbDataFile () //throws Exception
-	{
+	public synchronized void createRgbDataFile () {
 //TODO - we need to create the "dat" folder, if it does not exist - see AlbumFileBackup#createDestinationFolderIfNotExist
 
 		String rgbDatFileNameWithExt = getRgbDatFileNameWithExt ();

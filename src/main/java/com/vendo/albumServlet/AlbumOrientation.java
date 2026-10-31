@@ -15,29 +15,29 @@ public enum AlbumOrientation {
 
 	///////////////////////////////////////////////////////////////////////////
 	AlbumOrientation (String name) {
-		_value = new AlbumStringPair (name, "show" + name.replaceAll("\\s", ""));
+		value = new AlbumStringPair (name, "show" + name.replaceAll("\\W", ""));
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	public String getName () {
-		return _value.getName ();
+		return value.getName ();
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	public String getSymbol () {
-		return _value.getSymbol ();
+		return value.getSymbol ();
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	private static void init () {
-		if (_values == null) {
+		if (values == null) {
 			List<AlbumStringPair> arrayList = new ArrayList<> ();
 
 			for (AlbumOrientation ff : values ()) {
 				arrayList.add (new AlbumStringPair (ff.getName (), ff.getSymbol ()));
 			}
 
-			_values = arrayList.toArray (new AlbumStringPair[] {});
+			values = arrayList.toArray (new AlbumStringPair[] {});
 		}
 	}
 
@@ -45,7 +45,7 @@ public enum AlbumOrientation {
 	public static AlbumStringPair[] getValues () {
 		init ();
 
-		return _values;
+		return values;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -57,7 +57,7 @@ public enum AlbumOrientation {
 			}
 		}
 
-		throw new RuntimeException ("AlbumOrientation.getValue: invalid symbol \"" + symbol + "\"");
+		throw new IllegalArgumentException("AlbumOrientation: invalid value \"" + symbol + "\"");
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -81,9 +81,9 @@ public enum AlbumOrientation {
 
 
 	//members
-	private AlbumStringPair _value;
+	private final AlbumStringPair value;
 
-	private static AlbumStringPair[] _values;
+	private static AlbumStringPair[] values;
 
 //	private static Logger _log = LogManager.getLogger ();
 }

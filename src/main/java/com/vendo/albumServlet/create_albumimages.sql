@@ -22,15 +22,15 @@ CREATE TABLE IF NOT EXISTS images
 	height			SMALLINT UNSIGNED NOT NULL,
 	modified		BIGINT UNSIGNED NOT NULL,
 	rgb_data		CHAR(40) CHARACTER SET utf8 COLLATE utf8_bin NOT NULL,
-	exifDate0		BIGINT UNSIGNED,
+	exifDate0		BIGINT UNSIGNED, -- TODO - can I retire exif date?
 	exifDate1		BIGINT UNSIGNED,
 	exifDate2		BIGINT UNSIGNED,
 	exifDate3		BIGINT UNSIGNED,
-	PRIMARY KEY (name_id, insert_date, name_no_ext, sub_folder) --TODO - why PK using insert_date? should be modified
+	PRIMARY KEY (name_id, insert_date, name_no_ext, sub_folder) -- TODO - why PK using insert_date? should be modified
 );
 CREATE INDEX name_id_idx on images (name_id);
 CREATE INDEX sub_folder_idx on images (sub_folder);
-CREATE INDEX name_no_ext_idx on images (name_no_ext);
+CREATE INDEX name_no_ext_idx on images (name_no_ext); -- TODO - do I need an index on the name? which queries use it?
 -- CREATE INDEX insert_date_idx on images (insert_date); -- TODO  - why index on insert_date? should be modified
 CREATE INDEX modified_idx on images (modified); -- TODO - why index on insert_date? should be modified
 SHOW COLUMNS FROM images;
@@ -200,18 +200,18 @@ select (sum(bytes * 1.05) + 10500)/(1024*1024*1024) as GBytes, count(*) as count
 
 -- size and count of image folders (actual subfolders) (NOTE does not account for drive's block size; just adds raw bytes)
 -- (for determining which folders to move from D: to C:) (SEARCH TODO.TXT for mklink, AlbumServlet)
-select sub_folder, sum(bytes)/(1024*1024*1024) as GBytes, count(*) as count 
-from images 
+select sub_folder, sum(bytes)/(1024*1024*1024) as GBytes, count(*) as count
+from images
 -- skip folders already on E:
 where sub_folder not in ('ali','an','be','ca','el','ka','kat','ke','la','le','li','lo','ma','mar','me','mi','ni','sa','so','vi')
-group by sub_folder 
+group by sub_folder
 order by GBytes desc
 
 
 -- distribution of images in actual subfolders
-select lower(substring(name_no_ext,1,2)) as sub_folder2, sub_folder as sub_folder, count(*) as count 
-from images 
-group by sub_folder2, sub_folder 
+select lower(substring(name_no_ext,1,2)) as sub_folder2, sub_folder as sub_folder, count(*) as count
+from images
+group by sub_folder2, sub_folder
 order by count desc
 
 select lower(substring(name_no_ext,1,2)) as sub_folder2, sub_folder as sub_folder, count(*) as count from images group by sub_folder2, sub_folder order by sub_folder2
@@ -655,20 +655,20 @@ select max(modified), alphas(name_no_ext) as base_name from images where name_no
 -- query images from certain months in 2024 (met)
 
 select name_no_ext, FROM_UNIXTIME(modified/1000) as modified, images.*
-from images 
+from images
 where name_no_ext rlike '.*-0[6789][0-9].*'
 -- and month(FROM_UNIXTIME(modified/1000)) in (3)
 -- and month(FROM_UNIXTIME(modified/1000)) in (4, 5, 6, 7, 8, 9, 10) -- also need to do 11
 and month(FROM_UNIXTIME(modified/1000)) = 11 and day(FROM_UNIXTIME(modified/1000)) < 29
 and year(FROM_UNIXTIME(modified/1000)) = 2024
 and name_no_ext not like 'q%'
-and width > 1500 and height > 1500 
+and width > 1500 and height > 1500
 order by name_no_ext
 
 -- -----------------------------------------------------------------------------------------------------------------------------
 -- query largest images by pixels
-select name_no_ext, (width * height / 1000 / 1000) 
-from images 
+select name_no_ext, (width * height / 1000 / 1000)
+from images
 where (width * height) > (30*1000*1000)
 and name_no_ext not like 'q%'
 order by (width * height) desc
@@ -721,10 +721,10 @@ tdir/s A:\Netscape.data.backup\sql
 -- from https://mariadb.com/kb/en/mariadb-memory-allocation/
 -- NOTE some values are max_int, max_short, etc.
 -- Non-default variables
-select information_schema.system_variables.variable_name,information_schema.system_variables.default_value,global_variables.variable_value 
-from information_schema.system_variables,information_schema.global_variables 
-where system_variables.variable_name=global_variables.variable_name 
-and system_variables.default_value <> global_variables.variable_value 
+select information_schema.system_variables.variable_name,information_schema.system_variables.default_value,global_variables.variable_value
+from information_schema.system_variables,information_schema.global_variables
+where system_variables.variable_name=global_variables.variable_name
+and system_variables.default_value <> global_variables.variable_value
 and system_variables.default_value <> 0
 order by information_schema.system_variables.variable_name
 
@@ -736,7 +736,7 @@ delete from image_diffs where name_id_1 >= 0 and name_id_1 < 1000000 and name_id
 show global status like 'Key%'
 
 -- Add up Data_length + Index_length for all the InnoDB tables. Set innodb_buffer_pool_size to no more than 110% of that total.
-SHOW TABLE STATUS 
+SHOW TABLE STATUS
 
 SHOW GLOBAL VARIABLES
 SHOW GLOBAL VARIABLES like 'key%'

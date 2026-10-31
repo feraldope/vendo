@@ -112,6 +112,7 @@ public class AlbumFormInfo
 		_highlightDays = _defaultHighlightDays;
 		_maxStdDev = _defaultMaxStdDev;
 		_minImagesToFlagAsLargeAlbum = _defaultMinImagesToFlagAsLargeAlbum;
+		_minResolutionToDisplayMP = 0; //megaPixels
 		_colorNearlyBlackOrWhite = _defaultColorNearlyBlackOrWhite;
 		_exifDateIndex = _defaultExifDateIndex;
 		_tagFilterOperandOr = false;
@@ -180,64 +181,71 @@ public class AlbumFormInfo
 
 		List<String> paramNames = Collections.list (request.getParameterNames ()).stream ().sorted (VendoUtils.caseInsensitiveStringComparator).collect(Collectors.toList ());
 		for (String paramName : paramNames) {
-			if (_debugProperties) { //debug - log form parameters
-				List<String> paramValues = Arrays.stream(request.getParameterValues (paramName)).sorted (VendoUtils.caseInsensitiveStringComparator).collect(Collectors.toList ());
-				for (String paramValue : paramValues) {
-					_log.debug ("AlbumFormInfo.processRequest: param: " + paramName + " = " + paramValue);
-				}
-			}
-
-//			if (paramName.equals ("rootFolder")) {
-//				if (_debugProperties) {
-//					_log.debug ("AlbumFormInfo.processRequest: got rootFolder = " + request.getParameterValues (paramName)[0]);
-//				}
-//				_rootFolder = request.getParameterValues (paramName)[0];
-
-			if (paramName.equals ("duplicateHandling")) {
-				if (_debugProperties) {
-					_log.debug("AlbumFormInfo.processRequest: got duplicateHandling = " + request.getParameterValues(paramName)[0]);
-				}
-				setDuplicateHandling(request.getParameterValues(paramName)[0]);
-
-			} else if (paramName.equals ("skipType")) {
-				if (_debugProperties) {
-					_log.debug ("AlbumFormInfo.processRequest: got skipType = " + request.getParameterValues (paramName)[0]);
-				}
-				setSkipType (request.getParameterValues (paramName)[0]);
-
-			} else if (paramName.equals ("orientation")) {
-				if (_debugProperties) {
-					_log.debug ("AlbumFormInfo.processRequest: got orientation = " + request.getParameterValues (paramName)[0]);
-				}
-				setOrientation (request.getParameterValues (paramName)[0]);
-
-			} else if (paramName.equals ("sortType")) {
-				if (_debugProperties) {
-					_log.debug ("AlbumFormInfo.processRequest: got sortType = " + request.getParameterValues (paramName)[0]);
-				}
-				setSortType (request.getParameterValues (paramName)[0]);
-
-			} else if (paramName.equals ("mode")) {
-				if (_debugProperties) {
-					_log.debug ("AlbumFormInfo.processRequest: got mode = " + request.getParameterValues (paramName)[0]);
-				}
-				setMode (request.getParameterValues (paramName)[0]);
-
-			} else {
-				for (int ii = 0; ii < _NumTagParams; ii++) {
-					if (paramName.equals ("tagMode" + ii)) {
-						if (_debugProperties) {
-							_log.debug ("AlbumFormInfo.processRequest: got tagMode" + ii + " = " + request.getParameterValues (paramName)[0]);
-						}
-						setTagMode (ii, request.getParameterValues (paramName)[0]);
-
-					} else if (paramName.equals ("tag" + ii)) {
-						if (_debugProperties) {
-							_log.debug ("AlbumFormInfo.processRequest: got tag" + ii + " = " + request.getParameterValues (paramName)[0]);
-						}
-						setTag (ii, request.getParameterValues (paramName)[0]);
+			try {
+				if (_debugProperties) { //debug - log form parameters
+					List<String> paramValues = Arrays.stream(request.getParameterValues(paramName)).sorted(VendoUtils.caseInsensitiveStringComparator).collect(Collectors.toList());
+					for (String paramValue : paramValues) {
+						_log.debug("AlbumFormInfo.processRequest: param: " + paramName + " = " + paramValue);
 					}
 				}
+
+//				if (paramName.equals ("rootFolder")) {
+//					if (_debugProperties) {
+//						_log.debug ("AlbumFormInfo.processRequest: got rootFolder = " + request.getParameterValues (paramName)[0]);
+//					}
+//					_rootFolder = request.getParameterValues (paramName)[0];
+
+				if (paramName.equals("duplicateHandling")) {
+					if (_debugProperties) {
+						_log.debug("AlbumFormInfo.processRequest: got duplicateHandling = " + request.getParameterValues(paramName)[0]);
+					}
+					setDuplicateHandling(request.getParameterValues(paramName)[0]);
+
+				} else if (paramName.equals("skipType")) {
+					if (_debugProperties) {
+						_log.debug("AlbumFormInfo.processRequest: got skipType = " + request.getParameterValues(paramName)[0]);
+					}
+					setSkipType(request.getParameterValues(paramName)[0]);
+
+				} else if (paramName.equals("orientation")) {
+					if (_debugProperties) {
+						_log.debug("AlbumFormInfo.processRequest: got orientation = " + request.getParameterValues(paramName)[0]);
+					}
+					setOrientation(request.getParameterValues(paramName)[0]);
+
+				} else if (paramName.equals("sortType")) {
+					if (_debugProperties) {
+						_log.debug("AlbumFormInfo.processRequest: got sortType = " + request.getParameterValues(paramName)[0]);
+					}
+					setSortType(request.getParameterValues(paramName)[0]);
+
+				} else if (paramName.equals("mode")) {
+					if (_debugProperties) {
+						_log.debug("AlbumFormInfo.processRequest: got mode = " + request.getParameterValues(paramName)[0]);
+					}
+					setMode(request.getParameterValues(paramName)[0]);
+
+				} else {
+					for (int ii = 0; ii < _NumTagParams; ii++) {
+						if (paramName.equals("tagMode" + ii)) {
+							if (_debugProperties) {
+								_log.debug("AlbumFormInfo.processRequest: got tagMode" + ii + " = " + request.getParameterValues(paramName)[0]);
+							}
+							setTagMode(ii, request.getParameterValues(paramName)[0]);
+
+						} else if (paramName.equals("tag" + ii)) {
+							if (_debugProperties) {
+								_log.debug("AlbumFormInfo.processRequest: got tag" + ii + " = " + request.getParameterValues(paramName)[0]);
+							}
+							setTag(ii, request.getParameterValues(paramName)[0]);
+						}
+					}
+				}
+
+			} catch (IllegalArgumentException ex) {
+				String message = ex.getMessage() + " will be ignored";
+				_log.warn("AlbumFormInfo.processRequest: " + message);
+				addServletError("Warning: " + message);
 			}
 		}
 
@@ -276,6 +284,11 @@ public class AlbumFormInfo
 		if (_debugProperties) {
 			_log.debug ("AlbumFormInfo.processRequest: property: defaultMinImagesToFlagAsLargeAlbum = " + _defaultMinImagesToFlagAsLargeAlbum);
 		}
+
+//		_minResolutionToDisplay = getPropertyInt (properties, "defaultMinResolutionToDisplay", 0);
+//		if (_debugProperties) {
+//			_log.debug ("AlbumFormInfo.processRequest: property: defaultMinResolutionToDisplay = " + _defaultMinResolutionToDisplay);
+//		}
 
 		_colorNearlyBlackOrWhite = _defaultColorNearlyBlackOrWhite = getPropertyInt (properties, "defaultColorNearlyBlackOrWhite", _defaultColorNearlyBlackOrWhite);
 		if (_debugProperties) {
@@ -603,9 +616,7 @@ public class AlbumFormInfo
 			return "";
 		}
 	}
-/*			sb.append ("&tagMode").append (ii).append ("=").append (_form.getTagMode (ii).getSymbol ());
-			sb.append ("&tag").append (ii).append ("=").append (_form.getTag (ii));
-*/
+
 	///////////////////////////////////////////////////////////////////////////
 	public void setTag (int index, String tagValue)
 	{
@@ -1152,6 +1163,17 @@ public class AlbumFormInfo
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	public void setMinResolutionToDisplayMP (double minResolutionToDisplayMP)
+	{
+		_minResolutionToDisplayMP = Math.max (minResolutionToDisplayMP, 0);
+	}
+
+	public double getMinResolutionToDisplayMP ()
+	{
+		return _minResolutionToDisplayMP;
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	public void setColorNearlyBlackOrWhite (int colorNearlyBlackOrWhite)
 	{
 		_colorNearlyBlackOrWhite = Math.max (colorNearlyBlackOrWhite, 0);
@@ -1371,6 +1393,7 @@ public class AlbumFormInfo
 	private long _highlightInMillis = -1;
 	private int _maxStdDev = _defaultMaxStdDev;
 	private int _minImagesToFlagAsLargeAlbum = _defaultMinImagesToFlagAsLargeAlbum;
+	private double _minResolutionToDisplayMP = 0; //megaPixels
 	private int _colorNearlyBlackOrWhite = _defaultColorNearlyBlackOrWhite;
 	private int _exifDateIndex = _defaultExifDateIndex; //when sorting/comparing EXIF dates, specifies which date to use
 	private boolean _tagFilterOperandOr = false;

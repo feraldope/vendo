@@ -4,15 +4,15 @@ RetirementAge = 65
 
 [No. 1]
 Name = Roth IRA
-Balance = 48475
+Balance = 48361
 AnnualContribution = 7500
 GrowthRateOfInvestment = 7
 GrowthRateOfContribution = 1
 
 [No. 2]
 Name = Roth 401(k)
-Balance = 14386
-AnnualContribution = 9000
+Balance = 15694
+AnnualContribution = 10500
 GrowthRateOfInvestment = 7
 GrowthRateOfContribution = 1
 
@@ -24,18 +24,38 @@ GrowthRateOfInvestment = 6
 GrowthRateOfContribution = 0
 
 
-################################################################
+#--------------------------------------------------------------------------------------------
 #NOTES
 #TRowePrice 401(k) is taxable, will be xfered to Fidelity
 #Fidelity 401(k) is Roth (except for employer matches, and what was xfered)
 #Fidelity ROTH IRA has been funded by transfers from Fidelity 529 account
 #Vanguard ROTH IRA has been funded by cash contributions ($3,000 so far in 2026)
 
-################################################################
+#--------------------------------------------------------------------------------------------
 #NEWEST AT TOP
 
-################################################################
-#09/02/26 - Kevin balances
+#--------------------------------------------------------------------------------------------
+#10/22/26 - balances
+
+#Vanguard ROTH IRA
+#VHT        3834
+#VBR        9382
+#VTI       15588
+#VOO       15179
+#subtotal  43998
+
+#Fidelity ROTH IRA
+#IXUS          ?
+#ITOT          ?
+#subtotal   4363
+
+#Fidelity ROTH 401(k) (increased employeee contributions to 16% on this day)
+#subtotal  15694
+
+#total     64055
+
+#--------------------------------------------------------------------------------------------
+#09/02/26 - balances
 
 #Vanguard ROTH IRA
 #VHT        3696
@@ -49,13 +69,13 @@ GrowthRateOfContribution = 0
 #ITOT          ?
 #subtotal   4477
 
-#Fidelity ROTH 401(k) (bumped employeee contributions to 14% on this day)
+#Fidelity ROTH 401(k) (increased employeee contributions to 14% on this day)
 #subtotal  14386
 
 #total     62861
 
-################################################################
-#03/22/26 - Kevin balances
+#--------------------------------------------------------------------------------------------
+#03/22/26 - balances
 
 #Vanguard ROTH IRA 
 #subtotal  37620 (contributed $3000 on this day)
@@ -68,8 +88,8 @@ GrowthRateOfContribution = 0
 
 #total     49778
 
-################################################################
-#02/01/26 - Kevin balances
+#--------------------------------------------------------------------------------------------
+#02/01/26 - balances
 
 #Vanguard ROTH IRA 
 #subtotal  36254 (not sure, use same values as previous)
@@ -82,8 +102,8 @@ GrowthRateOfContribution = 0
 
 #total     47345
 
-################################################################
-#01/20/26 - Kevin balances
+#--------------------------------------------------------------------------------------------
+#01/20/26 - balances
 
 #Vanguard ROTH IRA
 #VHT        3274
@@ -99,8 +119,8 @@ GrowthRateOfContribution = 0
 
 #total     40254
 
-################################################################
-#10/15/25 - Kevin Vanguard ROTH IRA balances
+#--------------------------------------------------------------------------------------------
+#10/15/25 - Vanguard ROTH IRA balances
 #VHT    ~3000
 #VBR    ~7900
 #VTI   ~13500

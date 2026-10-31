@@ -687,6 +687,9 @@ public class JRetirement {
 				} else if (l.startsWith(CsvCommentDelimiter)) {
 					skippedLines.add("skipped line (comment): " + l);
 					keepLine = false;
+				} else if (l.startsWith(DoubleQuote)) {
+					skippedLines.add("skipped line (disclaimer): " + l);
+					keepLine = false;
 				} else if (countCommas(l) < csvPortfolioPositionsExpectedCommas) {
 					if (!StringUtils.isBlank(l)) {
 						skippedLines.add("skipped line (not data): " + l);
@@ -797,6 +800,9 @@ public class JRetirement {
 				} else if (l.startsWith(CsvCommentDelimiter)) {
 					skippedLines.add("skipped line (comment): " + l);
 					keepLine = false;
+				} else if (l.startsWith(DoubleQuote)) {
+					skippedLines.add("skipped line (disclaimer): " + l);
+					keepLine = false;
 				} else if (countCommas(l) < csvAccountsHistoryExpectedCommas) {
 					if (!StringUtils.isBlank(l)) {
 						skippedLines.add("skipped line (not data): " + l);
@@ -819,7 +825,8 @@ public class JRetirement {
 				});
 			}
 
-			final int maxExpectedSkippedLines = 17; //8;
+//TODO - don't count comment and disclaimer lines as "skipped" ??? -- only count unrecognized lines
+			final int maxExpectedSkippedLines = 20; //there are disclaimer lines at the end of the file that we skip
 			if (skippedLines.size() > maxExpectedSkippedLines) { //HACK
 				throw new RuntimeException("Error: number of skipped lines (" + skippedLines.size() + ") is greater than expected (" + maxExpectedSkippedLines + ").");
 			}
@@ -1793,6 +1800,7 @@ run_date	            account_name	account_number	action	                        
 	//global members
 	public static final String CommentDelimiter = ";"; //for comments in plot file
 	public static final String CsvCommentDelimiter = "#";
+	public static final String DoubleQuote = "\"";
 	public static final String DateDownloadedString = "Date downloaded";
 	public static final String RunDateString = "Run Date";
 	public static final String AccountNumberString = "Account Number";

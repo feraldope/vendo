@@ -66,7 +66,7 @@ public enum ContentSortType
 				return ff;
 		}
 
-		throw new RuntimeException ("ContentSortType.getValue: invalid symbol \"" + symbol + "\"");
+		throw new IllegalArgumentException("ContentSortType: invalid symbol \"" + symbol + "\"");
 	}
 
 

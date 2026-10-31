@@ -34,11 +34,12 @@ public class VendoUtilsTest {
 
     ///////////////////////////////////////////////////////////////////////////
     @Test
-    public void testDeEscapeString() {
-        char closeQuote = (char) 39;
-        String expected = "Verifying quote" + closeQuote + "s replacement";
+    public void testDeEscapeUrlString() {
+        char doubleQuote = (char) 34;
+        char singleQuote = (char) 39;
+        String expected = "Verifying single quote (" + singleQuote + ") and double quote (" + doubleQuote + ") replacement";
 
-        String result = VendoUtils.deEscapeUrlString("Verifying quote&#039;s replacement");
+        String result = VendoUtils.deEscapeUrlString("Verifying single quote (&#039;) and double quote (&#034;) replacement");
         assertEquals(expected, result);
     }
 
@@ -46,10 +47,10 @@ public class VendoUtilsTest {
     @Test
     public void testUnitSuffixScaleBytes() {
         String result = VendoUtils.unitSuffixScaleBytes(1024);
-        assertEquals(result, "1.00KB");
+        assertEquals("1.00KB", result);
 
         result = VendoUtils.unitSuffixScaleBytes(-1);
-        assertEquals(result, "-1.0");
+        assertEquals("-1.0", result);
     }
 
     ///////////////////////////////////////////////////////////////////////////
@@ -63,22 +64,22 @@ public class VendoUtilsTest {
         int fieldWidth = 3;
         List<Integer> numbers = Arrays.asList (8, 9, 10, 12, 16, 17, 28);
         String ranges = VendoUtils.NumberToRange.convertToRanges(numbers, fieldWidth);
-        assertEquals(ranges, "008-010, 012, 016-017, 028");
+        assertEquals("008-010, 012, 016-017, 028", ranges);
 
         fieldWidth = 2;
         numbers = Arrays.asList (3, 8, 9, 10, 11, 12, 16, 17, 18);
         ranges = VendoUtils.NumberToRange.convertToRanges(numbers, fieldWidth);
-        assertEquals(ranges, "03, 08-12, 16-18");
+        assertEquals("03, 08-12, 16-18", ranges);
 
         fieldWidth = 2;
         numbers = Arrays.asList (3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
         ranges = VendoUtils.NumberToRange.convertToRanges(numbers, fieldWidth);
-        assertEquals(ranges, "03-15");
+        assertEquals("03-15", ranges);
 
         fieldWidth = 2;
         numbers =  IntStream.rangeClosed(1000, 2000).boxed().collect(Collectors.toCollection(ArrayList::new));
         ranges = VendoUtils.NumberToRange.convertToRanges(numbers, fieldWidth);
-        assertEquals(ranges, "1000-2000");
+        assertEquals("1000-2000", ranges);
     }
 
     ///////////////////////////////////////////////////////////////////////////

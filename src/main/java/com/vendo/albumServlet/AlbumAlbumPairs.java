@@ -195,7 +195,7 @@ public class AlbumAlbumPairs {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public List<String> generateCopyCommandsForMisMatchedDuplicateImages () { //mis-matched by pixels
+	public List<String> generateCopyCommandsForMisMatchedDuplicateImages () { //mismatched by pixels
 		//get all images, then look for instances where the image is in multiple pairs
 		//these should not be copied, so comment out (via "REM") those copy commands below in generateSingleCopyCommand()
 		List<AlbumImage> allImages = new ArrayList<>();

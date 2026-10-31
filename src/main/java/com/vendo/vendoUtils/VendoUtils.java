@@ -16,10 +16,13 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UnsupportedEncodingException;
 import java.lang.management.ManagementFactory;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.net.URLEncoder;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -1042,8 +1045,18 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static String appendSystemSlash(String dir) //append slash if necessary
-	{
+	public static String lowerCaseFirstChar(String str) {
+		if (str == null || str.isEmpty()) {
+			return str;
+		}
+
+		char[] chars = str.toCharArray();
+		chars[0] = Character.toLowerCase(chars[0]);
+		return new String(chars);
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	public static String appendSystemSlash(String dir) { //append slash if necessary
 		if (!dir.endsWith ("\\") || !dir.endsWith ("/")) {
 			return dir + _systemSlash;
 		}
@@ -1053,8 +1066,7 @@ public class VendoUtils
 
 	///////////////////////////////////////////////////////////////////////////
 	//replace all forward slashes with backslashes
-	public static String toBackSlashes(String path)
-	{
+	public static String toBackSlashes(String path) {
 		if (path.contains("/")) {
 			return path.replaceAll("/", "\\\\"); //regex
 		} else {
@@ -1063,14 +1075,12 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static String quoteString (String string)
-	{
+	public static String quoteString (String string) {
 		return quoteString (string, true);
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static String quoteString (String string, boolean always)
-	{
+	public static String quoteString (String string, boolean always) {
 		if (always || string.contains (" ")) {
 			return "\"" + string + "\"";
 		} else {
@@ -1177,8 +1187,7 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static double getDiskPercentFull (String filename)
-	{
+	public static double getDiskPercentFull (String filename) {
 		long freeBytes = VendoUtils.getFreeDiskSpace (filename);
 		long totalBytes = VendoUtils.getTotalDiskSpace (filename);
 		double percentFull = (double) (100 * (totalBytes - freeBytes)) / (double) totalBytes;
@@ -1187,8 +1196,7 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static long getFreeDiskSpace (String filename)
-	{
+	public static long getFreeDiskSpace (String filename) {
 		long freeSpace = (-1);
 
 		try {
@@ -1203,8 +1211,7 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-//	public static long getUsableDiskSpace (String filename)
-//	{
+//	public static long getUsableDiskSpace (String filename) {
 //		long usableSpace = (-1);
 //
 //		try {
@@ -1219,8 +1226,7 @@ public class VendoUtils
 //	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static long getTotalDiskSpace (String filename)
-	{
+	public static long getTotalDiskSpace (String filename) {
 		long totalSpace = (-1);
 
 		try {
@@ -1257,8 +1263,7 @@ public class VendoUtils
 	// query = name=networking
 	// filename = /docs/books/tutorial/index.html?name=networking
 	// ref = DOWNLOADING
-	public static String getUrlFileComponent (String urlIn)
-	{
+	public static String getUrlFileComponent (String urlIn) {
 		String fileComponent = urlIn;
 		try {
 			URL url = new URL (urlIn);
@@ -1271,8 +1276,7 @@ public class VendoUtils
 
 	///////////////////////////////////////////////////////////////////////////
 	//strip leading 'www.', collapse multiple slashes (after protocol) into single slash
-	public static String normalizeUrl (String url)
-	{
+	public static String normalizeUrl (String url) {
 		url = url.replaceFirst ("://www\\.", "://");
 
 		while (url.contains ("//")) {
@@ -1285,8 +1289,21 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static String escapeHtmlChars (String urlFragment)
-	{
+	//if log param is not null, log the exception, otherwise ignore and return original string
+	public static String escapeHtml (String urlFragment, Logger log) {
+		try {
+			return URLEncoder.encode(urlFragment, StandardCharsets.UTF_8.name());
+		} catch (UnsupportedEncodingException ex) {
+			if (log != null) {
+				log.error("VendoUtils.escapeHtml: error encoding URL string <" + ">" + NL + ex);
+			}
+
+			return urlFragment;
+		}
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	public static String escapeHtmlChars (String urlFragment) {
 		return urlFragment.replace ("+", "%2b")
 							.replace ("[", "%5b")
 							.replace ("]", "%5d");
@@ -1295,20 +1312,23 @@ public class VendoUtils
 	///////////////////////////////////////////////////////////////////////////
 	public static String deEscapeUrlString (String string) {
 		//Example "&#039;" -> represents char with value 39 (decimal) => close quote
-		final Pattern quote39Pattern = Pattern.compile("(.*?)&#(\\d+);(.*)");
-		Matcher quote39Matcher = quote39Pattern.matcher(string);
-		if (quote39Matcher.find()) {
-			String group2 = quote39Matcher.group(2);
-			char ch = (char) Integer.parseInt(group2);
-			string = quote39Matcher.group(1) + ch + quote39Matcher.group(3);
+		final Pattern escapePattern = Pattern.compile("(.*?)&#(\\d+);(.*)");
+
+		while (escapePattern.matcher(string).matches()) {
+			Matcher escapeMatcher = escapePattern.matcher(string);
+			if (escapeMatcher.find()) {
+				String group2 = escapeMatcher.group(2);
+//TODO: should this be parsed as HEX ??
+				char ch = (char) Integer.parseInt(group2);
+				string = escapeMatcher.group(1) + ch + escapeMatcher.group(3);
+			}
 		}
 
 		return string;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static final Comparator<String> caseInsensitiveStringComparator = new Comparator<String> ()
-	{
+	public static final Comparator<String> caseInsensitiveStringComparator = new Comparator<String> () {
 		@Override
 		public int compare (String s1, String s2)
 		{
@@ -1317,8 +1337,7 @@ public class VendoUtils
 	};
 
 	///////////////////////////////////////////////////////////////////////////
-//	public static final Comparator<String> caseSensitiveStringComparator = new Comparator<String> ()
-//	{
+//	public static final Comparator<String> caseSensitiveStringComparator = new Comparator<String> () {
 //		@Override
 //		public int compare (String s1, String s2)
 //		{
@@ -1329,12 +1348,10 @@ public class VendoUtils
 	///////////////////////////////////////////////////////////////////////////
 	//tries to honor minPerChunk, but never more than maxChunks
 	//returns <chunkSize, numChunks>
-	public static VPair<Integer, Integer> calculateChunks (int maxChunks, int minPerChunk, int numItems)
-	{
+	public static VPair<Integer, Integer> calculateChunks (int maxChunks, int minPerChunk, int numItems) {
 		return calculateChunks (maxChunks, minPerChunk, numItems, null);
 	}
-	public static VPair<Integer, Integer> calculateChunks (int maxChunks, int minPerChunk, int numItems, Logger log)
-	{
+	public static VPair<Integer, Integer> calculateChunks (int maxChunks, int minPerChunk, int numItems, Logger log) {
 		int numChunks = 0;
 		int chunkSize = 0;
 

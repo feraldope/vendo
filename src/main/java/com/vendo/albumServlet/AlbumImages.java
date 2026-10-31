@@ -396,15 +396,27 @@ public class AlbumImages {
 		{
 			AlbumProfiling.getInstance().enter(5, "dao.doDir");
 
-			final AtomicInteger imagesSkipped = new AtomicInteger(0);
+			final AtomicInteger imagesRemovedForSkipType = new AtomicInteger(0);
+			final AtomicInteger imagesRemovedForMinRes = new AtomicInteger(0);
 			for (final String subFolder : subFolders) {
 				new Thread(() -> {
 					final Collection<AlbumImage> imageDisplayList = AlbumImageDao.getInstance().doDir(subFolder, filter, debugNeedsChecking, debugCacheMiss);
+
 					if (!imageDisplayList.isEmpty()) {
-						int imagesSkippedByFolder = handleSkipFirstLast(subFolder, imageDisplayList); //returns result in Collection parameter
-						if (imagesSkippedByFolder > 0) {
-							imagesSkipped.addAndGet(imagesSkippedByFolder);
+						int imagesRemovedByFolder = handleSkipTypeRemovals(subFolder, imageDisplayList); //returns result in Collection parameter
+						if (imagesRemovedByFolder > 0) {
+							imagesRemovedForSkipType.addAndGet(imagesRemovedByFolder);
 						}
+					}
+
+					if (!imageDisplayList.isEmpty()) {
+						int imagesRemovedByFolder = handleMinResRemovals(subFolder, imageDisplayList); //returns result in Collection parameter
+						if (imagesRemovedByFolder > 0) {
+							imagesRemovedForMinRes.addAndGet(imagesRemovedByFolder);
+						}
+					}
+
+					if (!imageDisplayList.isEmpty()) {
 						synchronized (_imageDisplayList) {
 							_imageDisplayList.addAll(imageDisplayList);
 //							imageCountsByFolder.put(subFolder, imageDisplayList.size());
@@ -419,9 +431,15 @@ public class AlbumImages {
 				_log.error("AlbumImages.doDir: endGate:", ee);
 			}
 
-			if (imagesSkipped.get() > 0) {
-				String message = _decimalFormat0.format(imagesSkipped) + " images removed for SkipType: " + _form.getSkipType();
-				_log.warn("AlbumImages.doDir.imagesSkipped: " + message);
+			if (imagesRemovedForSkipType.get() > 0) {
+				String message = _decimalFormat0.format(imagesRemovedForSkipType) + " images removed for SkipType: " + _form.getSkipType();
+				_log.warn("AlbumImages.doDir.imagesRemoved: " + message);
+				form.addServletError("Warning: " + message);
+			}
+
+			if (imagesRemovedForMinRes.get() > 0) {
+				String message = _decimalFormat0.format(imagesRemovedForMinRes) + " images removed for MinRes: " + _decimalFormat1.format(_form.getMinResolutionToDisplayMP()) + "MP";
+				_log.warn("AlbumImages.doDir.imagesRemoved: " + message);
 				form.addServletError("Warning: " + message);
 			}
 
@@ -430,7 +448,7 @@ public class AlbumImages {
 
 		int numAlbums = -1;
 		_mapAlbumsToAlbumImages = null;
-		final int maxImagesToCreateAlbumMap = 250_000; //hardcoded
+		final int maxImagesToCreateAlbumMap = 500_000; //hardcoded
 		if (_imageDisplayList.size() <= maxImagesToCreateAlbumMap) {
 			AlbumProfiling.getInstance().enter(5, "generate albums to images map");
 
@@ -841,7 +859,7 @@ public class AlbumImages {
 					AlbumImagePair newPair = _looseCompareDataCache.getIfPresent(stubPair);
 					if (newPair != null) {
 						if (AlbumImage.acceptDiff(newPair.getAverageDiff(), newPair.getStdDev(), AlbumImageDiffer._maxAverageDiffUsedByBatFiles, AlbumImageDiffer._maxStdDevDiffUsedByBatFiles)) { //hardcoded values from BAT files
-							final int maxImagesToAddToImageDiffsTable = 1000;
+							final int maxImagesToAddToImageDiffsTable = 1000; //hardcoded
 							if (toBeAddedToImageDiffsTable.size() < maxImagesToAddToImageDiffsTable) { //TODO - this is currently silently limited for performance
 								toBeAddedToImageDiffsTable.add(new AlbumImageDiffDetails(image1.getNameId(), image2.getNameId(), newPair.getAverageDiff(), newPair.getStdDev(), 1, AlbumImageDiffer.Mode.OnDemand.name(), new Timestamp(new GregorianCalendar().getTimeInMillis())));
 							}
@@ -1044,7 +1062,7 @@ public class AlbumImages {
 
 			dups.addAll(pairsReady);
 
-			//if requested, only show duplicates that have mis-matched sizes (by pixels)
+			//if requested, only show duplicates that have mismatched sizes (by pixels)
 			if (AlbumDuplicateHandling.Mode.IsForShowing == form.getDuplicateHandling().getMode()) {
 				final Predicate<AlbumImagePair> misMatchByPixelsAll   = p -> compareToWithSlop(p.getImage1().getPixels(), p.getImage2().getPixels(), true, AlbumFormInfo._slopPercent) == 0; //keep where L!=R
 				final Predicate<AlbumImagePair> misMatchByPixelsLeft  = p -> compareToWithSlop(p.getImage1().getPixels(), p.getImage2().getPixels(), true, AlbumFormInfo._slopPercent) <= 0; //keep where L>R
@@ -1239,7 +1257,9 @@ public class AlbumImages {
 				int maxItemsToPrint = 50;
 
 				Map<Integer, List<AlbumImagePair>> dupMap = dups.stream()
-						.collect(Collectors.groupingBy(AlbumImagePair::getStdDev));
+//TODO - not sure using min is correct
+						.collect(Collectors.groupingBy(p -> Math.min(p.getStdDev(), p.getAverageDiff())));
+//						.collect(Collectors.groupingBy(AlbumImagePair::getStdDev));
 //						.collect(Collectors.groupingBy(AlbumImagePair::getAverageDiff));
 				dupMap.keySet().stream()
 						.sorted(new AlphanumComparator())
@@ -1446,6 +1466,7 @@ public class AlbumImages {
 	public Set<String> removeAlbumsWithLargeCounts (final int minImagesToFlagAsLargeAlbum) {
 		AlbumProfiling.getInstance ().enter (5);
 
+//TODO: redo this with a map? that will already have counts
 		//get baseNames to reduce number of calls to getNumMatchingImagesFromCache() below (only call once per album, instead of once per image)
 		List<String> baseNames = _imageDisplayList.stream()
 												   .filter(i -> {
@@ -1488,7 +1509,7 @@ public class AlbumImages {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public List<String> generateCopyCommandsForMisMatchedDuplicateImages (AlbumAlbumPairs albumPairs) { //mis-matched by size in pixels
+	public List<String> generateCopyCommandsForMisMatchedDuplicateImages (AlbumAlbumPairs albumPairs) { //mismatched by size in pixels
 		return albumPairs.generateCopyCommandsForMisMatchedDuplicateImages();
 	}
 
@@ -1640,22 +1661,21 @@ public class AlbumImages {
 		}
 
 		//add other navigation links
-//		if (firstAlbumIndex > 1) {
-			sb.append (generateAlbumLinksHelper (albums.get(0), "[First]"));
-//		}
-		if (currentAlbumIndex > 0) {
+		sb.append (generateAlbumLinksHelper (albums.get(0), "[First]"));
+
+		if (currentAlbumIndex == 0) {
+			sb.append (_spacing + "[Previous]" + _spacing); //just add dead link
+		} else  if (currentAlbumIndex > 0) {
 			sb.append (generateAlbumLinksHelper (albums.get(currentAlbumIndex - 1), "[Previous]"));
 		}
-		if (currentAlbumIndex < numAlbums - 1) {
-			sb.append (generateAlbumLinksHelper (albums.get(currentAlbumIndex + 1), "[Next]"));
-		}
+
 		if (currentAlbumIndex == numAlbums - 1) {
 			sb.append (_spacing + "[Next]" + _spacing); //just add dead link
+		} else if (currentAlbumIndex < numAlbums - 1) {
+			sb.append (generateAlbumLinksHelper (albums.get(currentAlbumIndex + 1), "[Next]"));
 		}
-//TODO - skip this until I fix it
-//		if (lastAlbumIndex < numAlbums - 1) {
-			sb.append (generateAlbumLinksHelper (albums.get(numAlbums - 1), "[Last]"));
-//		}
+
+		sb.append (generateAlbumLinksHelper (albums.get(numAlbums - 1), "[Last]"));
 
 		return sb.toString ();
 	}
@@ -1672,8 +1692,6 @@ public class AlbumImages {
 		for (int ii = 0; ii < AlbumFormInfo._NumTagParams; ii++) {
 			sb.append (_form.getTagModeHtml (ii));
 			sb.append (_form.getTagHtml (ii));
-//			sb.append ("&tagMode").append (ii).append ("=").append (_form.getTagMode (ii).getSymbol ());
-//			sb.append ("&tag").append (ii).append ("=").append (_form.getTag (ii));
 		}
 		String tagParams = sb.toString ();
 
@@ -1706,6 +1724,7 @@ public class AlbumImages {
 				.append ("&maxStdDev=").append (_form.getMaxStdDev ())
 				.append ("&minImagesToFlagAsLargeAlbum=").append (_form.getMinImagesToFlagAsLargeAlbum ())
 				.append ("&colorNearlyBlackOrWhite=").append (_form.getColorNearlyBlackOrWhite ())
+				.append ("&minResolutionToDisplayMP=").append (_form.getMinResolutionToDisplayMP ())
 //				.append ("&rootFolder=").append (_form.getRootFolder ())
 				.append ("&tagFilterOperandOr=").append (_form.getTagFilterOperandOr ())
 				.append ("&collapseGroups=").append (_form.getCollapseGroups ())
@@ -1801,8 +1820,6 @@ public class AlbumImages {
 		for (int ii = 0; ii < AlbumFormInfo._NumTagParams; ii++) {
 			sb.append (_form.getTagModeHtml (ii));
 			sb.append (_form.getTagHtml (ii));
-//			sb.append ("&tagMode").append (ii).append ("=").append (_form.getTagMode (ii).getSymbol ());
-//			sb.append ("&tag").append (ii).append ("=").append (_form.getTag (ii));
 		}
 		String tagParams = sb.toString ();
 
@@ -1813,13 +1830,13 @@ public class AlbumImages {
 		sb.append (_spacing).append (NL)
 			.append ("<A HREF=\"").append (server)
 			.append ("?mode=").append (_form.getMode ().getSymbol ())
-			.append ("&filter1=").append (_form.getFilter1 ())
-			.append ("&filter2=").append (_form.getFilter2 ())
-			.append ("&filter3=").append (_form.getFilter3 ())
+			.append ("&filter1=").append (VendoUtils.escapeHtml(_form.getFilter1 (), _log))
+			.append ("&filter2=").append (VendoUtils.escapeHtml(_form.getFilter2 (), _log))
+			.append ("&filter3=").append (VendoUtils.escapeHtml(_form.getFilter3 (), _log))
 			.append (tagParams)
-			.append ("&exclude1=").append (_form.getExclude1 ())
-			.append ("&exclude2=").append (_form.getExclude2 ())
-			.append ("&exclude3=").append (_form.getExclude3 ())
+			.append ("&exclude1=").append (VendoUtils.escapeHtml(_form.getExclude1 (), _log))
+			.append ("&exclude2=").append (VendoUtils.escapeHtml(_form.getExclude2 (), _log))
+			.append ("&exclude3=").append (VendoUtils.escapeHtml(_form.getExclude3 (), _log))
 			.append ("&columns=").append (_form.getColumns ())
 			.append ("&sortType=").append (_form.getSortType ().getSymbol ())
 			.append ("&reverseSort=").append (_form.getReverseSort ())
@@ -1835,6 +1852,7 @@ public class AlbumImages {
 			.append ("&maxStdDev=").append (_form.getMaxStdDev ())
 			.append ("&minImagesToFlagAsLargeAlbum=").append (_form.getMinImagesToFlagAsLargeAlbum ())
 			.append ("&colorNearlyBlackOrWhite=").append (_form.getColorNearlyBlackOrWhite ())
+			.append ("&minResolutionToDisplayMP=").append (_form.getMinResolutionToDisplayMP ())
 //			.append ("&rootFolder=").append (_form.getRootFolder ())
 			.append ("&tagFilterOperandOr=").append (_form.getTagFilterOperandOr ())
 			.append ("&collapseGroups=").append (_form.getCollapseGroups ())
@@ -1856,7 +1874,6 @@ public class AlbumImages {
 			.append (text)
 			.append ("</A>").append (NL);
 
-//TODO	return server + encodeUrl (sb.toString ());
 		return sb.toString ();
 	}
 
@@ -1876,8 +1893,8 @@ public class AlbumImages {
 
 		StringBuilder sb = new StringBuilder (200);
 		sb.append ("?mode=").append (mode.getSymbol ())
-			.append ("&filter1=").append (filter1)
-			.append ("&filter2=").append (filter2)
+			.append ("&filter1=").append (VendoUtils.escapeHtml(filter1, _log))
+			.append ("&filter2=").append (VendoUtils.escapeHtml(filter2, _log))
 //TODO - propagate tags?
 //TODO - propagate excludes?
 			.append ("&columns=").append (columns)
@@ -1890,6 +1907,7 @@ public class AlbumImages {
 			.append ("&maxStdDev=").append (_form.getMaxStdDev ())
 			.append ("&minImagesToFlagAsLargeAlbum=").append (_form.getMinImagesToFlagAsLargeAlbum ())
 			.append ("&colorNearlyBlackOrWhite=").append (_form.getColorNearlyBlackOrWhite ())
+			.append ("&minResolutionToDisplayMP=").append (_form.getMinResolutionToDisplayMP ())
 //			.append ("&rootFolder=").append (_form.getRootFolder ())
 //			.append ("&tagFilterOperandOr=").append (_form.getTagFilterOperandOr ())
 //			.append ("&collapseGroups=").append (_form.getCollapseGroups ())
@@ -1910,8 +1928,7 @@ public class AlbumImages {
 			.append (_Debug ? "&debug=on" : "");
 //			.append ("#topAnchor");
 
-		return server + VendoUtils.escapeHtmlChars (sb.toString ());
-//		return server + escapeHtml4 (sb.toString ()); //Nope: this only encodes four? chars like <, >, &, etc.
+		return server + sb;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -2044,7 +2061,7 @@ public class AlbumImages {
 		AlbumSkipType skipType = _form.getSkipType();
 
 		boolean interleaveSort = _form.getInterleaveSort();
-		if (interleaveSort && (mode != AlbumMode.DoDir || sortType != AlbumSortType.ByName)) {
+		if (interleaveSort && (mode != AlbumMode.DoDir || sortType != AlbumSortType.ByName || skipType != AlbumSkipType.SkipNone)) {
 			interleaveSort = false;
 			if (mode != AlbumMode.DoSampler && mode != AlbumMode.DoDup) { //limit the warning message
 				String message = "interleaveSort is locally disabled due to AlbumMode not DoDir and AlbumSortType not ByName";
@@ -2599,6 +2616,7 @@ public class AlbumImages {
 						.append ("<A HREF=\"")
 						.append (href)
 						.append ("\" ").append(NL)
+
 						.append ("title=\"").append (image.toString (true, mode, collapseGroupsForTags)).append (extraDiffString)
 						.append ("\" target=_blank>").append (NL)
 //				 		.append ("\" target=view>").append (NL)
@@ -2610,7 +2628,6 @@ public class AlbumImages {
 						.append (image.getSubFolder ())
 						.append ("/")
 						.append (image.getNameWithExt ())
-
 						.append ("\" WIDTH=")
 						.append (scaledWidth)
 						.append (" HEIGHT=")
@@ -2618,12 +2635,13 @@ public class AlbumImages {
 						.append (" ALIGN=")//.append (NL)
 						.append (imageAlignStr)
 						.append (">").append (NL)
+
 						.append ("</A>").append (NL);
 
 				boolean addedBreak = false;
 
 				//conditionally add Image and Album links
-				if (mode == AlbumMode.DoDir || mode == AlbumMode.DoSampler) {
+				if (mode == AlbumMode.DoDir || mode == AlbumMode.DoDup) {
 					String filters = imageName;
 					String html = AlbumImages.generateGenericLink(filters, filters, "Image", AlbumMode.DoDir, -1, -1, true, true);
 
@@ -2757,7 +2775,9 @@ public class AlbumImages {
 		}
 
 		//check for gaps
-		final boolean partialAlbum = Arrays.stream(allFilters).distinct().anyMatch(f -> f.contains("-")); //hack - perhaps overly simple check for partial album
+		final Predicate<String> partialAlbumPredicate = Pattern.compile ("^.*-.*[0-9\\[].*$", Pattern.CASE_INSENSITIVE).asPredicate (); //look for digits or open bracket "[" after dash
+		final boolean partialAlbum = Arrays.stream(allFilters).distinct().anyMatch(partialAlbumPredicate); //hack - perhaps overly simple check for partial album
+
 		final AtomicBoolean hasNoGaps = new AtomicBoolean(false);
 		if (_mapAlbumsToAlbumImages == null) {
 			String message = "Check for gaps is disabled: " + _mapAlbumsToAlbumImagesNotAvailableMessage;
@@ -2793,9 +2813,18 @@ public class AlbumImages {
 						if (gaps == 0 && qOnlyImages) {
 							showMessages = false;
 						}
+						if (_form.getOrientation() != AlbumOrientation.ShowAny) {
+							showMessages = false;
+						}
 
-//TODO - this effectively uses *allFilters* on every pass, it should only use the filter that applies to this album
+//TODO - this (partialAlbum) effectively uses *allFilters* on every pass, should it only use the filter that applies to this album?
 						if (partialAlbum) {
+							if (showMessages) {
+								String message = "Check for gaps is disabled due to partialAlbum";
+								_log.warn("AlbumImages.generateHtml: " + message);
+								_form.addServletError("Warning: " + message);
+							}
+
 							showMessages = false;
 						}
 
@@ -2814,7 +2843,7 @@ public class AlbumImages {
 							}
 						}
 
-						if (gaps == 0 && !partialAlbum && !qOnlyImages) {
+						if (gaps == 0 && !partialAlbum && !qOnlyImages && _form.getOrientation() == AlbumOrientation.ShowAny) {
 							hasNoGaps.set(true); //note this could be set true on any pass
 						}
 
@@ -3368,16 +3397,16 @@ public class AlbumImages {
 	///////////////////////////////////////////////////////////////////////////
 	//returns number of images removed AND
 	//if non-zero, the list passed in is modified
-	public int handleSkipFirstLast(String subFolder, Collection<AlbumImage> imageDisplayList) {
-		AlbumSkipType skipType = _form.getSkipType();
+	public int handleSkipTypeRemovals(String subFolder, Collection<AlbumImage> imageDisplayList) {
+		final AlbumSkipType skipType = _form.getSkipType();
 
 		if (AlbumSkipType.SkipNone.equals(skipType)) {
 			return 0;
 		}
 
-		Map<String, List<AlbumImage>> albumMap = imageDisplayList.stream().collect(Collectors.groupingBy(i -> AlbumImage.getBaseName(i.getName(), false)));
+		final Map<String, List<AlbumImage>> albumMap = imageDisplayList.stream().collect(Collectors.groupingBy(i -> AlbumImage.getBaseName(i.getName(), false)));
 
-		AtomicInteger imagesRemoved = new AtomicInteger(0);
+		final AtomicInteger imagesRemoved = new AtomicInteger(0);
 		albumMap.keySet().forEach(k -> {
 			List<AlbumImage> list = albumMap.get(k);
 			if (AlbumSkipType.SkipFirst.equals(skipType) || AlbumSkipType.SkipFirstAndLast.equals(skipType)) {
@@ -3411,7 +3440,52 @@ public class AlbumImages {
 				.flatMap(List::stream)
 				.collect(Collectors.toList()));
 
-//		_log.debug("AlbumImages.handleSkipFirstLast(" + subFolder + "): images removed: " + imagesRemoved);
+//		_log.debug("AlbumImages.handleSkipTypeRemovals(" + subFolder + "): images removed: " + imagesRemoved);
+
+		return imagesRemoved.get();
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	//NOTE: if *any* image in the album is greater than or equal to the min resolution, keep the whole album, otherwise remove the whole album
+	//returns number of images removed AND
+	//if non-zero, the list passed in is modified
+	public int handleMinResRemovals(String subFolder, Collection<AlbumImage> imageDisplayList) {
+		final double minResolutionToDisplayInPixels = _form.getMinResolutionToDisplayMP() * 1_000_000; //convert from megaPixels
+
+		if (minResolutionToDisplayInPixels == 0) {
+			return 0;
+		}
+
+		final Predicate<AlbumImage> pixelsGreaterThanOrEqual = i -> i.getPixels() >= minResolutionToDisplayInPixels;
+
+		final Map<String, List<AlbumImage>> albumMap = imageDisplayList.stream().collect(Collectors.groupingBy(i -> AlbumImage.getBaseName(i.getName(), false)));
+
+		final AtomicInteger imagesRemoved = new AtomicInteger(0);
+		albumMap.keySet().forEach(k -> {
+			List<AlbumImage> list = albumMap.get(k);
+
+			boolean hasAtLeastOneImageLarger = list.stream().anyMatch(pixelsGreaterThanOrEqual);
+
+			if (!hasAtLeastOneImageLarger) {
+				imagesRemoved.addAndGet(list.size());
+				list.clear();
+			}
+		});
+
+		if (imagesRemoved.get() == 0) {
+			return 0;
+		}
+
+		imageDisplayList.clear();
+		imageDisplayList.addAll(albumMap.values().stream()
+				.flatMap(List::stream)
+				.collect(Collectors.toList()));
+
+//		if (imagesRemoved.get() == 0) {
+//			return 0;
+//		}
+
+//		_log.debug("AlbumImages.handleMinResRemovals(" + subFolder + "): images removed: " + imagesRemoved);
 
 		return imagesRemoved.get();
 	}
@@ -3450,8 +3524,8 @@ public class AlbumImages {
 				cols++;
 			}
 
-		} else if (mode == AlbumMode.DoDup || (mode == AlbumMode.DoDir && ((interleaveSort && numAlbums > 1) /*|| skipType == AlbumSkipType.SkipAllButFirstAndLast*/))) {
-			if ((numAlbums == 1 || numAlbums % 2 == 0 /*|| (mode == AlbumMode.DoDir && skipType == AlbumSkipType.SkipAllButFirstAndLast)*/) && cols % 2 != 0) {
+		} else if (mode == AlbumMode.DoDup || (mode == AlbumMode.DoDir && (interleaveSort && numAlbums > 1))) {
+			if ((numAlbums == 1 || numAlbums % 2 == 0) && cols % 2 != 0) {
 				cols++;
 			} else if (numAlbums % 3 == 0) {
 				while (cols % 3 != 0) {

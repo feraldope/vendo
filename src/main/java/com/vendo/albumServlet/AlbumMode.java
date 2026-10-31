@@ -15,7 +15,7 @@ public enum AlbumMode {
 
 	///////////////////////////////////////////////////////////////////////////
 	AlbumMode (String name, String shortName) {
-		value = new AlbumStringPair (name, "do" + name.replaceAll("\\s", ""));
+		value = new AlbumStringPair (name, "do" + name.replaceAll("\\W", ""));
 		this.shortName = shortName;
 	}
 
@@ -63,7 +63,7 @@ public enum AlbumMode {
 			}
 		}
 
-		throw new RuntimeException ("AlbumMode.getValue: invalid symbol \"" + symbol + "\"");
+		throw new IllegalArgumentException("AlbumMode: invalid value \"" + symbol + "\"");
 	}
 
 

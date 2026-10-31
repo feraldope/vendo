@@ -194,7 +194,7 @@ public enum FundsEnum {
             }
         }
 
-        throw new RuntimeException ("FundsEnum.getValue: invalid symbol \"" + symbol + "\"");
+        throw new IllegalArgumentException("FundsEnum: invalid symbol \"" + symbol + "\"");
     }
 
 
