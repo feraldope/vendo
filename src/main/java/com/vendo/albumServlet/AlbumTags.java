@@ -307,6 +307,9 @@ public class AlbumTags
 		Map<String, Set<String>> tagFileMap = readTagFile (_tagFilename, _tagPatternString);
 //		_log.debug ("AlbumTags.processTagsFile: tagFileMap.size() = " + tagFileMap.size ());
 
+		final String headerFooter = "--------------------------------------------------------------------------------";
+		final AtomicInteger printedHeaderFooterCount = new AtomicInteger(0);
+
 		Map<String, Set<String>> tagDatabaseMap = null;
 		if (!_resetTables) {
 			tagDatabaseMap = readTagDatabase ();
@@ -314,13 +317,21 @@ public class AlbumTags
 
 			//log new tags
 			Collection<String> newTags = VendoUtils.subtractCollections (tagFileMap.keySet (), tagDatabaseMap.keySet ());
-			if (newTags.size () > 0) {
+			if (!newTags.isEmpty()) {
+				if (!VendoUtils.hasConsole () && printedHeaderFooterCount.get() == 0) {
+					_log.debug (headerFooter);
+					printedHeaderFooterCount.incrementAndGet();
+				}
 				printWithColor (_highlightColor, "found " + newTags.size () + " new tags: " + newTags);
 			}
 
 			//log removed tags
 			Collection<String> oldTags = VendoUtils.subtractCollections (tagDatabaseMap.keySet (), tagFileMap.keySet ());
-			if (oldTags.size () > 0) {
+			if (!oldTags.isEmpty()) {
+				if (!VendoUtils.hasConsole () && printedHeaderFooterCount.get() == 0) {
+					_log.debug (headerFooter);
+					printedHeaderFooterCount.incrementAndGet();
+				}
 				printWithColor (_warningColor, "removed old tags: " + oldTags);
 			}
 		}
@@ -337,20 +348,33 @@ public class AlbumTags
 				//log removed filters
 				Collection<String> oldFilters = tagDatabaseMap.get (tag);
 				oldFilters = VendoUtils.subtractCollections (oldFilters, tagFileMap.get (tag)).stream().sorted().collect(Collectors.toList());
-				if (oldFilters.size () > 0) {
+				if (!oldFilters.isEmpty()) {
+					if (!VendoUtils.hasConsole () && printedHeaderFooterCount.get() == 0) {
+						_log.debug (headerFooter);
+						printedHeaderFooterCount.incrementAndGet();
+					}
 					printWithColor (_warningColor, "removed " + oldFilters.size () + " old filters for tag: " + tag + ": " + oldFilters);
 				}
 
 				//determine any new filters: if tag exists in database map, remove all the values it contains
 				newFilters = VendoUtils.subtractCollections (newFilters, tagDatabaseMap.get (tag)).stream().sorted().collect(Collectors.toList());
-				if (newFilters.size () > 0) {
+				if (!newFilters.isEmpty()) {
+					if (!VendoUtils.hasConsole () && printedHeaderFooterCount.get() == 0) {
+						_log.debug (headerFooter);
+						printedHeaderFooterCount.incrementAndGet();
+					}
 					printWithColor (_highlightColor, "found " + newFilters.size () + " new filters for tag: " + tag + ": " + newFilters);
 				}
 			}
 
-			if (newFilters.size () > 0) {
+			if (!newFilters.isEmpty()) {
 				generateTagData (tag, newFilters);
 			}
+		}
+
+		if (!VendoUtils.hasConsole () && printedHeaderFooterCount.get() == 1) {
+			_log.debug (headerFooter);
+			printedHeaderFooterCount.incrementAndGet();
 		}
 
 		if (_dumpTagData) {
@@ -521,7 +545,7 @@ public class AlbumTags
 			if (parts.length != 2) {
 				_log.error ("AlbumTags.readTagFile: invalid tag line: " + tagLine);
 			}
-			String tag = parts[0].trim ();
+			String tag = parts[0].replaceAll("\\(.*?\\)", "").trim (); //filter optional comment: comments are wrapped by "(" and ")" [lazy regex]
 			String[] filterArray = parts[1].split (", "); //require comma+space as separator
 
 			//check here before 'fixing' below
@@ -530,14 +554,12 @@ public class AlbumTags
 			//make sure every tag has a valid termination (if not digit, ']', '*' or already '+', then append a '+')
 			final Predicate<String> suffixes = Pattern.compile(".*[+\\d\\]*]$").asPredicate ();
 			filterArray = Arrays.stream(filterArray)
-					.map(s -> {
-						if (!suffixes.test(s)) {
-							return s + "+";
-						}
-						return s;
-					})
-					.collect(Collectors.toList())
-					.toArray(new String[] {});
+                    .map(s -> {
+                        if (!suffixes.test(s)) {
+                            return s + "+";
+                        }
+                        return s;
+                    }).toArray(String[]::new);
 
 			checkForEmptyFilters (tag, filterArray);
 			checkForIncorrectSorting (tag, filterArray);
@@ -552,7 +574,7 @@ public class AlbumTags
 
 			filterSet.addAll (Arrays.asList (filterArray));
 
-			if (filterSet.size () > 0) {
+			if (!filterSet.isEmpty()) {
 				tagFileMap.put (tag, filterSet);
 			}
 		}
@@ -628,7 +650,7 @@ public class AlbumTags
 				}
 //				_log.debug ("AlbumTags.generateTagData: " + subFolder + ": outFilterList.size() = " + outFilterList.size ());
 
-				if (outFilterList.size () > 0) {
+				if (!outFilterList.isEmpty ()) {
 					outFilterList.sort (VendoUtils.caseInsensitiveStringComparator);
 
 					synchronized (filterStringMap) {
@@ -710,14 +732,14 @@ public class AlbumTags
 						}
 					}
 
-					if (outBase1Names.size () == 0 && !filter.isAllFolders ()) {
+					if (outBase1Names.isEmpty() && !filter.isAllFolders ()) {
 						printWithColor (_alertColor, "orphan filter @1 for " + subFolder + ": " + filter);
 					}
 					if ((filter.getMinItemCount ()) > outBase1Names.size () && !filter.isAllFolders ()) {
 						printWithColor (_alertColor, "orphan filter @2 for " + subFolder + ": " + filter);
 					}
 
-					if (outBase1Names.size () > 0) {
+					if (!outBase1Names.isEmpty()) {
 						synchronized (matchingBase1NameMap) {
 							matchingBase1NameMap.put (subFolder, outBase1Names);
 						}
@@ -897,7 +919,7 @@ public class AlbumTags
 			firstList.remove (item); //only removes first occurrence
 		}
 
-		if (firstList.size () > 0) {
+		if (!firstList.isEmpty ()) {
 			printWithColor (_alertColor, "found duplicate filters for tag: " + tag + ": " + firstList);
 		}
 
@@ -1673,7 +1695,7 @@ public class AlbumTags
 		Collection<Integer> items = getObjectsFromDatabase (sql, 0);
 
 		int count = 0;
-		if (items.size () > 0) {
+		if (!items.isEmpty()) {
 			Integer[] integers = items.toArray (new Integer[] {});
 			count = integers[0];
 		}
@@ -2040,8 +2062,7 @@ public class AlbumTags
 			VendoUtils.printWithColor (fg, line);
 
 		} else {
-			String header = (fg == _alertColor ? ">>>>>>>>>>" : (fg == _warningColor ? "**********" : /*fg == _highlightColor*/ "++++++++++"));
-			_log.debug (header + " " + line);
+			_log.debug (line);
 		}
 	}
 

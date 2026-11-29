@@ -114,14 +114,12 @@ public class AlbumFormInfo
 		_minImagesToFlagAsLargeAlbum = _defaultMinImagesToFlagAsLargeAlbum;
 		_minResolutionToDisplayMP = 0; //megaPixels
 		_colorNearlyBlackOrWhite = _defaultColorNearlyBlackOrWhite;
-		_exifDateIndex = _defaultExifDateIndex;
 		_tagFilterOperandOr = false;
 		_collapseGroups = false;
 		_limitedCompare = false;
 		_dbCompare = false;
 		_looseCompare = false;
 		_ignoreBytes = false;
-		_useExifDates = false;
 		_duplicateHandling = AlbumDuplicateHandling.SelectNone;
 		_skipType = AlbumSkipType.SkipNone;
 		_orientation = AlbumOrientation.ShowAny;
@@ -328,11 +326,6 @@ public class AlbumFormInfo
 		_panels = _defaultPanels = getPropertyInt (properties, "defaultPanels", _defaultPanels);
 		if (_debugProperties) {
 			_log.debug ("AlbumFormInfo.processRequest: property: defaultPanels = " + _defaultPanels);
-		}
-
-		_exifDateIndex = _defaultExifDateIndex = getPropertyInt (properties, "defaultExifDateIndex", _defaultExifDateIndex);
-		if (_debugProperties) {
-			_log.debug ("AlbumFormInfo.processRequest: property: defaultExifDateIndex = " + _defaultExifDateIndex);
 		}
 
 		_logLevel = _defaultLogLevel = getPropertyInt (properties, "defaultLogLevel", _defaultLogLevel);
@@ -749,21 +742,6 @@ public class AlbumFormInfo
 //	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public void setExifDateIndex (int exifDateIndex)
-	{
-		if (exifDateIndex < 0 || exifDateIndex >= AlbumImage._NumExifDates) {
-			exifDateIndex = _defaultExifDateIndex;
-		}
-
-		_exifDateIndex = exifDateIndex;
-	}
-
-	public int getExifDateIndex ()
-	{
-		return _exifDateIndex;
-	}
-
-	///////////////////////////////////////////////////////////////////////////
 	public void setColumns (int columns)
 	{
 		_columns = Math.min (Math.max (columns, 1), 32); //avoid issues with doDup
@@ -884,17 +862,6 @@ public class AlbumFormInfo
 	public boolean getIgnoreBytes ()
 	{
 		return _ignoreBytes;
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	public void setUseExifDates (boolean useExifDates)
-	{
-		_useExifDates = useExifDates;
-	}
-
-	public boolean getUseExifDates ()
-	{
-		return _useExifDates;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -1355,7 +1322,6 @@ public class AlbumFormInfo
 	private int _defaultMaxImageScalePercent = 150;
 	private int _defaultMaxStdDev = 15;
 	private int _defaultPanels = 60;
-	private int _defaultExifDateIndex = 4; //earliestExifDate
 	private int _defaultProfileLevel = 5;
 	private int _defaultMinImagesToFlagAsLargeAlbum = 60;
 	private int _defaultColorNearlyBlackOrWhite = 16;
@@ -1395,14 +1361,12 @@ public class AlbumFormInfo
 	private int _minImagesToFlagAsLargeAlbum = _defaultMinImagesToFlagAsLargeAlbum;
 	private double _minResolutionToDisplayMP = 0; //megaPixels
 	private int _colorNearlyBlackOrWhite = _defaultColorNearlyBlackOrWhite;
-	private int _exifDateIndex = _defaultExifDateIndex; //when sorting/comparing EXIF dates, specifies which date to use
 	private boolean _tagFilterOperandOr = false;
 	private boolean _collapseGroups = false;
 	private boolean _limitedCompare = false; //don't include dups that share common baseName
 	private boolean _dbCompare = false; //compare dups retrieved from imgage_diffs table
 	private boolean _looseCompare = false; //compare dups with either loose or strict critera
 	private boolean _ignoreBytes = false; //optionally tell compare dups to ignore number of bytes
-	private boolean _useExifDates = false; //optionally tell compare dups to use the EXIF date
 	private boolean _useCase = false;
 	private boolean _clearDupCache = false;
 	private boolean _clearImageCache = false;

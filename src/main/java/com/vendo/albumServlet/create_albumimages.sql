@@ -16,17 +16,17 @@ CREATE TABLE IF NOT EXISTS images
 	name_id			INTEGER UNSIGNED NOT NULL AUTO_INCREMENT,
 	insert_date	TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 	sub_folder	VARCHAR(5) CHARACTER SET utf8 COLLATE utf8_bin NOT NULL,
-	name_no_ext	VARCHAR(40) CHARACTER SET utf8 COLLATE utf8_bin NOT NULL UNIQUE,
+	name_no_ext	VARCHAR(40) CHARACTER SET utf8 COLLATE utf8_bin NOT NULL UNIQUE, -- TODO - increase size?
 	bytes			  INTEGER UNSIGNED NOT NULL,
 	width			  SMALLINT UNSIGNED NOT NULL,
 	height			SMALLINT UNSIGNED NOT NULL,
 	modified		BIGINT UNSIGNED NOT NULL,
 	rgb_data		CHAR(40) CHARACTER SET utf8 COLLATE utf8_bin NOT NULL,
-	exifDate0		BIGINT UNSIGNED, -- TODO - can I retire exif date?
-	exifDate1		BIGINT UNSIGNED,
-	exifDate2		BIGINT UNSIGNED,
-	exifDate3		BIGINT UNSIGNED,
-	PRIMARY KEY (name_id, insert_date, name_no_ext, sub_folder) -- TODO - why PK using insert_date? should be modified
+	exifDate0		BIGINT UNSIGNED, -- TODO - remove as obsolete
+	exifDate1		BIGINT UNSIGNED, -- TODO - remove as obsolete
+	exifDate2		BIGINT UNSIGNED, -- TODO - remove as obsolete
+	exifDate3		BIGINT UNSIGNED, -- TODO - remove as obsolete
+	PRIMARY KEY (name_id, insert_date, name_no_ext, sub_folder) -- TODO - why PK using insert_date? should it be using modified?
 );
 CREATE INDEX name_id_idx on images (name_id);
 CREATE INDEX sub_folder_idx on images (sub_folder);
@@ -371,6 +371,13 @@ from images
 group by sub_folder
 order by mega_bytes desc, files desc
 
+-- insert_date for images/albums
+select name_no_ext, insert_date
+from images
+where name_no_ext rlike 'Lui.*' and sub_folder = 'lu'
+group by name_no_ext
+order by insert_date desc
+
 -- validate last_update and insert_date handling
 select 'image_folder' as name, sub_folder, last_update as latest_entry from image_folder where last_update = (select max(last_update) from image_folder)
 union all
@@ -387,23 +394,6 @@ order by count(*)
 
 -- select CAST((sub_folder_int+CONVERT('a'),UNSIGNED,INTEGER)) as CHAR(1)), count(*) from images group by sub_folder_int order by sub_folder_int;
 -- select CONVERT('a',UNSIGNED,INTEGER), count(*) from images group by sub_folder_int order by sub_folder_int;
-
--- exifDate distribution
-select 'exifDate0' as name, count(*) as rows from images where exifDate0 > 0
-union all
-select 'exifDate1' as name, count(*) as rows from images where exifDate1 > 0
-union all
-select 'exifDate2' as name, count(*) as rows from images where exifDate2 > 0
-union all
-select 'exifDate3' as name, count(*) as rows from images where exifDate3 > 0
-
--- set all NULL exifDates to 0
-select * from images where name_no_ext like 'Ue%';
-update images set exifDate0 = 0 where exifDate0 is null and name_no_ext like 'Ue%';
-update images set exifDate0 = 0 where exifDate0 is null;
-update images set exifDate1 = 0 where exifDate1 is null;
-update images set exifDate2 = 0 where exifDate2 is null;
-update images set exifDate3 = 0 where exifDate3 is null;
 
 -- mysql equivalent of select 1 from dual
 select 1

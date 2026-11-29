@@ -5,8 +5,7 @@ package com.vendo.albumServlet;
 //import org.apache.logging.log4j.*;
 
 
-public class AlbumImageCount
-{
+public class AlbumImageCount {
 	///////////////////////////////////////////////////////////////////////////
 	//used by mybatis
 	public AlbumImageCount (String baseName, Integer count)
@@ -20,8 +19,7 @@ public class AlbumImageCount
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-//	public AlbumImageCount (AlbumImageCount imageCount)
-//	{
+//	public AlbumImageCount (AlbumImageCount imageCount) {
 //		_baseName = imageCount.getBaseName ();
 //		_count = imageCount.getCount ();
 //
@@ -31,21 +29,18 @@ public class AlbumImageCount
 //	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getBaseName ()
-	{
+	public String getBaseName () {
 		return _baseName;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public Integer getCount ()
-	{
+	public Integer getCount () {
 		return _count;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	@Override
-	public String toString ()
-	{
+	public String toString () {
 		StringBuffer sb = new StringBuffer (getClass ().getSimpleName ());
 		sb.append (": ").append (getBaseName ());
 		sb.append (", ").append (getCount ());

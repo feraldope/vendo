@@ -85,11 +85,11 @@ public class AlbumServlet extends HttpServlet {
 					String message = "Request already in progress. Please retry later.";
 					_log.error(message);
 
-					response.setContentType ("text/html");
-					PrintWriter out = response.getWriter ();
-					out.println ("<B>" + message + "</B>");
+					response.setContentType("text/html");
+					PrintWriter out = response.getWriter();
+					out.println(VendoUtils.htmlBold(message));
 
-//					_log.debug ("--------------- AlbumServlet.doGet - aborted ---------------");
+//					_log.debug("--------------- AlbumServlet.doGet - aborted ---------------");
 //					return;
 				}
 			}
@@ -374,7 +374,6 @@ public class AlbumServlet extends HttpServlet {
 //			   .append (inputElement ("Since Days", "sinceDays", form.getSinceDays (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Max Filters", "maxFilters", form.getMaxFilters (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Highlight Days", "highlightDays", form.getHighlightDays (), numberFieldWidth, false)).append (_spacing).append (NL)
-//			   .append (inputElement ("EXIF Date Index", "exifDateIndex", form.getExifDateIndex (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Max StdDev", "maxStdDev", form.getMaxStdDev (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Large Album*", "minImagesToFlagAsLargeAlbum", form.getMinImagesToFlagAsLargeAlbum (), numberFieldWidth, false)).append (_spacing).append (NL)
 			   .append (inputElement ("Min Res(MP)", "minResolutionToDisplayMP", form.getMinResolutionToDisplayMP (), numberFieldWidth, false)).append (_spacing).append (NL)
@@ -388,7 +387,6 @@ public class AlbumServlet extends HttpServlet {
 			   .append (checkbox ("DB Compare", "dbCompare", form.getDbCompare ())).append (_spacing).append (NL)
 			   .append (checkbox ("Loose Compare", "looseCompare", form.getLooseCompare ())).append (_spacing).append (NL)
 			   .append (checkbox ("Ignore Bytes", "ignoreBytes", form.getIgnoreBytes ())).append (_spacing).append (NL)
-			   .append (checkbox ("EXIF Dates", "useExifDates", form.getUseExifDates ())).append (_spacing).append (NL)
 			   .append (checkbox ("Use Case", "useCase", form.getUseCase ())).append (_spacing).append (NL)
 //			   .append (checkbox ("Clear Image Cache", AlbumFormInfo._ClearImageCacheParam, false /* always reset to false */)).append (_spacing).append (NL)
 //			   .append (checkbox ("Clear Dup Cache", AlbumFormInfo._ClearDupCacheParam, false /* always reset to false */))//.append (_spacing).append (NL)

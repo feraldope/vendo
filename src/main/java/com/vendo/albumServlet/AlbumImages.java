@@ -175,7 +175,7 @@ public class AlbumImages {
 		}
 		_previousRequestTimestamps.add (currentTimestamp);
 
-		if (addToFiltersSet.size() > 0) {
+		if (!addToFiltersSet.isEmpty()) {
 			Set<String> set1 = new HashSet<> (addToFiltersSet);
 			set1.addAll(Arrays.asList(form.getFilters(1)));
 			form.setFilter1(set1.stream().sorted(_alphanumComparator).collect(Collectors.joining(",")));
@@ -393,14 +393,16 @@ public class AlbumImages {
 		final Map<String, Integer> debugCacheMiss = new ConcurrentHashMap<> ();
 //		final Map<String, Integer> imageCountsByFolder = new ConcurrentHashMap<> ();
 
-		{
+		{ //get images for all subfolders and handle "removals"
 			AlbumProfiling.getInstance().enter(5, "dao.doDir");
 
+			final AtomicInteger totalNumberOfImages = new AtomicInteger(0);
 			final AtomicInteger imagesRemovedForSkipType = new AtomicInteger(0);
 			final AtomicInteger imagesRemovedForMinRes = new AtomicInteger(0);
 			for (final String subFolder : subFolders) {
 				new Thread(() -> {
 					final Collection<AlbumImage> imageDisplayList = AlbumImageDao.getInstance().doDir(subFolder, filter, debugNeedsChecking, debugCacheMiss);
+					totalNumberOfImages.addAndGet(imageDisplayList.size());
 
 					if (!imageDisplayList.isEmpty()) {
 						int imagesRemovedByFolder = handleSkipTypeRemovals(subFolder, imageDisplayList); //returns result in Collection parameter
@@ -432,13 +434,13 @@ public class AlbumImages {
 			}
 
 			if (imagesRemovedForSkipType.get() > 0) {
-				String message = _decimalFormat0.format(imagesRemovedForSkipType) + " images removed for SkipType: " + _form.getSkipType();
+				String message = _decimalFormat0.format(imagesRemovedForSkipType) + " (of " + _decimalFormat0.format(totalNumberOfImages) + ") images removed for SkipType: " + _form.getSkipType();
 				_log.warn("AlbumImages.doDir.imagesRemoved: " + message);
 				form.addServletError("Warning: " + message);
 			}
 
 			if (imagesRemovedForMinRes.get() > 0) {
-				String message = _decimalFormat0.format(imagesRemovedForMinRes) + " images removed for MinRes: " + _decimalFormat1.format(_form.getMinResolutionToDisplayMP()) + "MP";
+				String message = _decimalFormat0.format(imagesRemovedForMinRes) + " (of " + _decimalFormat0.format(totalNumberOfImages) + ") images removed for MinRes: " + _decimalFormat1.format(_form.getMinResolutionToDisplayMP()) + "MP";
 				_log.warn("AlbumImages.doDir.imagesRemoved: " + message);
 				form.addServletError("Warning: " + message);
 			}
@@ -482,12 +484,6 @@ public class AlbumImages {
 			AlbumProfiling.getInstance ().exit (5, "sort " + _form.getSortType ());
 		}
 
-		if (false) { //disabled for now
-			if (form.getMode () == AlbumMode.DoDir) {
-				generateExifSortCommands();
-			}
-		}
-
 		if (form.getMode () == AlbumMode.DoDup && !form.getDbCompare()) {
 			if (form.getLooseCompare()) {
 				final int minImagesToFlagAsLargeAlbum = form.getMinImagesToFlagAsLargeAlbum() * (form.isAndroidDevice() ? 10 : 1); //hack - because android is mostly used for q*
@@ -526,9 +522,6 @@ public class AlbumImages {
 
 		AlbumProfiling.getInstance ().exit (1);
 
-		//testing exifDate distribution
-//		generateExifDateStatistics ();
-
 		return _imageDisplayList.size ();
 	}
 
@@ -545,28 +538,12 @@ public class AlbumImages {
 		boolean ignoreBytes = form.getIgnoreBytes();
 		boolean useCase = form.getUseCase();
 		boolean reverseSort = form.getReverseSort(); //hack - reverses sense of limitedCompare
-		boolean useExifDates = form.getUseExifDates();
-		int exifDateIndex = form.getExifDateIndex();
 		int maxStdDev = form.getMaxStdDev();
 
-		int numImages = 0;
-//		if (dbCompare) {
-//			numImages = doDir(new String[]{"*"}, excludes, 0); //use "*" here, as filtering will be done below
-//		} else {
-			numImages = doDir(filters, excludes, 0); //ignore sinceInMillis here; it will be honored below
-//		}
+		int numImages = doDir(filters, excludes, 0); //ignore sinceInMillis here; it will be honored below
 
-		//since we can't run this combo (way too many diffs), just return no image; it was probably a mistake on user's part
-		if ((form.getFilters ().length == 0 && !dbCompare && looseCompare && ignoreBytes)) {
-			form.addServletError ("Warning: too many comparisons; aborting");
-			_imageDisplayList = new ArrayList<> ();
-			return 0;
-		}
-
-		AlbumSortType sortType = AlbumSortType.ByNone;
-		if (useExifDates) {
-			sortType = AlbumSortType.ByExif;
-		} else if (dbCompare) {
+		AlbumSortType sortType;
+		if (dbCompare) {
 			sortType = AlbumSortType.ByNone; //will be sorted by db query
 		} else if (ignoreBytes && !looseCompare) {
 			sortType = AlbumSortType.ByHash;
@@ -588,6 +565,7 @@ public class AlbumImages {
 		if (sortType != AlbumSortType.ByNone) {
 			AlbumProfiling.getInstance ().enter (5, "sort " + sortType);
 
+			//internets claim this is faster than using list.parallelStream().sorted().collect(Collectors.toList());
 			AlbumImage[] array = list.toArray (new AlbumImage[] {});
 			Arrays.parallelSort (array, new AlbumImageComparator (sortType));
 			list = Arrays.asList (array);
@@ -601,15 +579,9 @@ public class AlbumImages {
 		ArrayList<AlbumImagePair> dups = new ArrayList<> (200);
 
 		String[] filters1 = form.getFilters (1);
-		if (filters1.length == 0) {
-			filters1 = new String[] {"*"};
-		}
 		final AlbumFileFilter filter1 = new AlbumFileFilter (filters1, excludes, useCase, sinceInMillis);
 
 		String[] filters2 = form.getFilters (2);
-//		if (filters2.length == 0) {
-//			filters2 = new String[] {"*"};
-//		}
 		final AlbumFileFilter filter2 = new AlbumFileFilter (filters2, excludes, useCase, sinceInMillis);
 
 		_duplicatesCache.clear();
@@ -644,7 +616,7 @@ public class AlbumImages {
 			//query database for known diffs; has joined IDs as key
 			final int maxImagesToQuery = 20_000;
 			Map<String, AlbumImageDiffDetails> imageDiffDetailsFromImageDiffs = AlbumImageDiffer.getInstance().getImagesFromImageDiffs(imageIds, maxImagesToQuery);
-			if (imageDiffDetailsFromImageDiffs != null && imageDiffDetailsFromImageDiffs.size() > 0) {
+			if (imageDiffDetailsFromImageDiffs != null && !imageDiffDetailsFromImageDiffs.isEmpty()) {
 				_log.debug("AlbumImages.doDup: imageDiffDetailsFromImageDiffs.size() before removing cruft: " + _decimalFormat0.format(imageDiffDetailsFromImageDiffs.size()));
 
 				//remove any that don't match filters, or are obsolete (i.e., there is no longer an entry in the "images" table for either image_id (and therefore no AlbumImage object))
@@ -664,7 +636,6 @@ public class AlbumImages {
 					Set<String> diffAfter = new HashSet<>(tempBefore);
 					diffBefore.removeAll(tempBefore);
 					diffAfter.removeAll(tempAfter);
-					int breakHere = 1;
 				}
 
 				if (false) { //statement block for logging
@@ -701,11 +672,9 @@ public class AlbumImages {
 			AlbumProfiling.getInstance ().enter/*AndTrace*/ (5, "dups.differ");
 
 			final List<AlbumImage> imageDisplayList1 = _imageDisplayList.stream().filter(i -> filter1.accept(null, i.getName())).collect(Collectors.toList());
-//			Collections.shuffle(imageDisplayList1);
-			final List<AlbumImage> imageDisplayList2 = _imageDisplayList.stream().filter(i -> filter2.accept(null, i.getName())).collect(Collectors.toList());
-			if (/*imageDisplayList2.size() == 0 &&*/ filter2.isEmpty()) {
-				imageDisplayList2.addAll(imageDisplayList1);
-			}
+			final List<AlbumImage> imageDisplayList2 = !filter2.isEmpty() ?
+															_imageDisplayList.stream().filter(i -> filter2.accept(null, i.getName())).collect(Collectors.toList()) :
+															new ArrayList<>(imageDisplayList1);
 			Collections.shuffle(imageDisplayList1);
 			Collections.shuffle(imageDisplayList2);
 
@@ -1100,7 +1069,7 @@ public class AlbumImages {
 				final double sinceDays = _form.getHighlightDays (); //TODO - using highlightDays is a HACK
 				final boolean operatorOr = _form.getTagFilterOperandOr (); //TODO - using tagFilterOperandOr is a HACK
 				long highlightInMillis = _form.getHighlightInMillis (false);
-				_log.debug ("AlbumImages.doDup: since/highlight date/time: " + _dateFormat.format (new Date (highlightInMillis)));
+				_log.debug ("AlbumImages.doDup: since/highlight date/time: " + _dateFormat1.format (new Date (highlightInMillis)));
 
 				AlbumImageDiffer albumImageDiffer = AlbumImageDiffer.getInstance ();
 				Collection<AlbumImageDiffData> imageDiffData = albumImageDiffer.selectNamesFromImageDiffs (maxStdDev - 5, maxStdDev, sinceDays, operatorOr); //hardcoded value - TODO - need separate controls for maxStdDev and maxRgbDiff
@@ -1180,52 +1149,13 @@ public class AlbumImages {
 
 				AlbumProfiling.getInstance ().exit (5, "dups.db");
 
-			} else if (useExifDates) {
-				AlbumProfiling.getInstance ().enterAndTrace (5, "dups.exif");
-
-				if (_imageDisplayList.isEmpty()) {
-					form.addServletError("Warning: no images for Filters");
-				}
-
-				Set<AlbumImagePair> dupSet = new HashSet<> (); //use Set to avoid duplicate AlbumImagePairs
-
-				//check for exif dups using all valid values of NumFileExifDates
-//				for (int ii = 0; ii < AlbumImage.NumFileExifDates; ii++) {
-				for (int ii = 0; ii < AlbumImage._NumExifDates; ii++) {
-					//get a new list, sorted for each exifDateIndex
-					List<AlbumImage> list1 = new ArrayList<> (numImages);
-					list1.addAll (_imageDisplayList);
-					list1.sort (new AlbumImageComparator (sortType, ii));
-					AlbumImage[] images1 = list1.toArray (new AlbumImage[] {});
-
-					AlbumImage prevImage = null;
-					for (AlbumImage image : images1) {
-						if (image != null && prevImage != null) {
-							//at least one of each pair compared must be accepted by filter1 (including name pattern and sinceInMillis)
-							if (filter1.accept (null, image.getName ()) || filter1.accept (null, prevImage.getName ())) {
-								if (image.equalAttrs (prevImage, looseCompare, ignoreBytes, useExifDates, ii)) {
-									boolean sameBaseName = image.equalBase (prevImage, collapseGroups);
-									if (!limitedCompare || ((!reverseSort && !sameBaseName) ||
-															( reverseSort &&  sameBaseName))) {
-										dupSet.add (new AlbumImagePair (image, prevImage));
-									}
-								}
-							}
-						}
-						prevImage = image;
-					}
-				}
-				dups.addAll (dupSet);
-
-				AlbumProfiling.getInstance ().exit (5, "dups.exif");
-
-			} else { //!dbCompare && !useExifDates
+			} else { //!dbCompare
 				AlbumImage prevImage = null;
 				for (AlbumImage image : images) {
 					if (image != null && prevImage != null) {
 						//at least one of each pair compared must be accepted by filter1 (including name pattern and sinceInMillis)
 						if (filter1.accept (null, image.getName ()) || filter1.accept (null, prevImage.getName ())) {
-							if (image.equalAttrs (prevImage, looseCompare, ignoreBytes, useExifDates, exifDateIndex)) {
+							if (image.equalAttrs (prevImage, ignoreBytes)) {
 								boolean sameBaseName = image.equalBase (prevImage, collapseGroups);
 								if (!limitedCompare || ((!reverseSort && !sameBaseName) ||
 														( reverseSort &&  sameBaseName))) {
@@ -1495,7 +1425,7 @@ public class AlbumImages {
 	public List<String> reduceFilters(List<String> filters, String arrayName, int maxFilters) {
 		//if we have to reduce the filters, always add back in the original filters //NO!!! this breaks tags
 		if (filters.size() > maxFilters) {
-//TODO - if we are adding the original filters in at the end of this block, we should remove them at the beginning, otherwise the might end up in the list twice
+//TODO - if we are adding the original filters in at the end of this block, we should remove them at the beginning, otherwise they might end up in the list twice
 			_form.addServletError ("Warning: too many " + arrayName + " (" + _decimalFormat0.format (filters.size()) + "), reducing to " + maxFilters);
 			Collections.shuffle(filters); //might as well shuffle
 			filters = filters.stream()
@@ -1577,24 +1507,24 @@ public class AlbumImages {
 	//web color picker: http://www.colorpicker.com/ (needs javascript)
 	public String getBgColor () {
 		if (AlbumServlet.requestsInProgress.get() > 1) {
-			return "#EEA9A3";
+			return "#EEA9A3"; //BG color coral pink
 		}
 
 		if (_form.getMode() == AlbumMode.DoDir && !albumHasGaps()) {
-			return "#F4ABF7";
+			return "#F4ABF7"; //BG color magenta-pink
 		}
 
 		switch (_form.getMode()) {
 			default:
-			case DoDir:		return "#FDF5E5";
-			case DoSampler:	return "#C0C0B0";
+			case DoDir:		return "#FDF5E5"; //BG color warm cream or off-white
+			case DoSampler:	return "#C0C0B0"; //BG color grayish-beige
 			case DoDup:
 				if (_form.getDbCompare()) {
-					return "#478D70";
+					return "#478D70"; //BG color muted sage
 				} else if (_form.getLooseCompare()) {
-					return "#E37BCE";
+					return "#E37BCE"; //BG color orchid pink
 				} else {
-					return "#8DF5F6";
+					return "#8DF5F6"; //BG color bright, light cyan
 				}
 		}
 	}
@@ -1656,7 +1586,7 @@ public class AlbumImages {
 		StringBuilder sb = new StringBuilder (200 * numAlbums);
 		sb.append("Album:");
 		for (int ii = firstAlbumIndex; ii <= lastAlbumIndex; ii++) {
-			String text = (ii == currentAlbumIndex ? "<B>Current</B>" : albums.get(ii).replace (baseName, ""));
+			String text = (ii == currentAlbumIndex ? VendoUtils.htmlBold("Current") : albums.get(ii).replace (baseName, ""));
 			sb.append (generateAlbumLinksHelper (albums.get(ii), text));
 		}
 
@@ -1720,7 +1650,6 @@ public class AlbumImages {
 				.append ("&maxFilters=").append (_form.getMaxFilters ())
 				.append ("&sinceDays=").append (_form.getSinceDays ())
 				.append ("&highlightDays=").append (_form.getHighlightDays ())
-				.append ("&exifDateIndex=").append (_form.getExifDateIndex ())
 				.append ("&maxStdDev=").append (_form.getMaxStdDev ())
 				.append ("&minImagesToFlagAsLargeAlbum=").append (_form.getMinImagesToFlagAsLargeAlbum ())
 				.append ("&colorNearlyBlackOrWhite=").append (_form.getColorNearlyBlackOrWhite ())
@@ -1732,7 +1661,6 @@ public class AlbumImages {
 				.append ("&dbCompare=").append (_form.getDbCompare ())
 				.append ("&looseCompare=").append (_form.getLooseCompare ())
 				.append ("&ignoreBytes=").append (_form.getIgnoreBytes ())
-				.append ("&useExifDates=").append (_form.getUseExifDates ())
 //				.append ("&useCase=").append (_form.getUseCase ())
 //				.append ("&screenWidth=").append (_form.getScreenWidth ())
 //				.append ("&screenHeight=").append (_form.getScreenHeight ())
@@ -1787,7 +1715,7 @@ public class AlbumImages {
 		sb.append("Slice:");
 		for (int ii = firstSlice; ii < lastSlice; ii++) {
 			int slice = ii + 1; //note slice is 1-based in UI
-			String text = (slice == currentSlice ? "<B>Current</B>" : Integer.toString (slice));
+			String text = (slice == currentSlice ? VendoUtils.htmlBold("Current") : Integer.toString (slice));
 			sb.append (generateSliceLinksHelper (slice, text));
 		}
 
@@ -1848,7 +1776,6 @@ public class AlbumImages {
 			.append ("&maxFilters=").append (_form.getMaxFilters ())
 			.append ("&sinceDays=").append (_form.getSinceDays ())
 			.append ("&highlightDays=").append (_form.getHighlightDays ())
-			.append ("&exifDateIndex=").append (_form.getExifDateIndex ())
 			.append ("&maxStdDev=").append (_form.getMaxStdDev ())
 			.append ("&minImagesToFlagAsLargeAlbum=").append (_form.getMinImagesToFlagAsLargeAlbum ())
 			.append ("&colorNearlyBlackOrWhite=").append (_form.getColorNearlyBlackOrWhite ())
@@ -1860,7 +1787,6 @@ public class AlbumImages {
 			.append ("&dbCompare=").append (_form.getDbCompare ())
 			.append ("&looseCompare=").append (_form.getLooseCompare ())
 			.append ("&ignoreBytes=").append (_form.getIgnoreBytes ())
-			.append ("&useExifDates=").append (_form.getUseExifDates ())
 			.append ("&useCase=").append (_form.getUseCase ())
 //			.append ("&screenWidth=").append (_form.getScreenWidth ())
 //			.append ("&screenHeight=").append (_form.getScreenHeight ())
@@ -1903,7 +1829,6 @@ public class AlbumImages {
 			.append ("&sinceDays=").append (sinceDays)
 			.append ("&maxFilters=").append (_form.getMaxFilters ())
 			.append ("&highlightDays=").append (_form.getHighlightDays ())
-			.append ("&exifDateIndex=").append (_form.getExifDateIndex ())
 			.append ("&maxStdDev=").append (_form.getMaxStdDev ())
 			.append ("&minImagesToFlagAsLargeAlbum=").append (_form.getMinImagesToFlagAsLargeAlbum ())
 			.append ("&colorNearlyBlackOrWhite=").append (_form.getColorNearlyBlackOrWhite ())
@@ -1916,7 +1841,6 @@ public class AlbumImages {
 //			.append ("&dbCompare=").append (_form.getDbCompare ())
 			.append (looseCompareStr)
 			.append ("&ignoreBytes=").append (_form.getIgnoreBytes ())
-			.append ("&useExifDates=").append (_form.getUseExifDates ())
 //			.append ("&orientation=").append (_form.getOrientation ().getSymbol ())
 //			.append ("&useCase=").append (_form.getUseCase ())
 //			.append ("&reverseSort=").append (_form.getReverseSort ())
@@ -2111,10 +2035,10 @@ public class AlbumImages {
 
 		double sinceDays = _form.getSinceDays ();
 		long sinceInMillis = _form.getSinceInMillis (true);
-		String sinceStr = sinceInMillis > 0 ? " (since " + _dateFormat.format (new Date (sinceInMillis)) + ")" : "";
+		String sinceStr = sinceInMillis > 0 ? " (since " + _dateFormat1.format (new Date (sinceInMillis)) + ")" : "";
 
 		long highlightInMillis = _form.getHighlightInMillis (true);
-		String highlightStr = highlightInMillis > 0 ? " (highlight " + _dateFormat.format (new Date (highlightInMillis)) + ")" : "";
+		String highlightStr = highlightInMillis > 0 ? " (highlight " + _dateFormat1.format (new Date (highlightInMillis)) + ")" : "";
 
 		String albumSizeInBytesStr = " (?? MB)";
 		if (_mapAlbumsToAlbumImages != null) {
@@ -2332,7 +2256,6 @@ public class AlbumImages {
 				StringBuilder details = new StringBuilder ();
 
 				boolean selectThisDuplicateImage = false;
-				boolean hasExifDates = false;
 
 				String fontColor = getFontColor (image);
 
@@ -2370,7 +2293,6 @@ public class AlbumImages {
 										 : "");
 
 //						List<AlbumImage> matchingImages = getMatchingImagesForImage(image, collapseGroups, 0);
-//						hasExifDates = matchingImages.stream().anyMatch(AlbumImage::hasExifDate);
 					}
 
 //count: here I actually need to know the number of images that will be shown in the drilldown page...
@@ -2382,22 +2304,12 @@ public class AlbumImages {
 					String filters = imageName1 + "," + imageName1;
 					href = generateImagesLink (filters, filters, newMode, newCols, sinceDays, limitedCompare, looseCompare);
 
-//TODO: rewrite as this is too slow
-//					List<AlbumImage> matchingImages = getMatchingImagesForImage(image, collapseGroups, 0);
-//					hasExifDates = matchingImages.stream().anyMatch(AlbumImage::hasExifDate);
-
-					hasExifDates = AlbumImageDao.getInstance().getAlbumHasExifData(imageName, sinceInMillis);
-
 					details.append ("(")
-//							.append (collapseGroups ? _decimalFormat0.format (AlbumImageDao.getInstance ().getNumMatchingAlbumsFromCache(imageName, sinceInMillis)) + ":" : "")
-							.append (collapseGroups ? _decimalFormat0.format (AlbumImageDao.getInstance ().getNumMatchingAlbumsFromCache(imageName, sinceInMillis)) + "/" : "") //slash instead of colon?
-							.append("<B>")
-							.append (_decimalFormat0.format (AlbumImageDao.getInstance ().getNumMatchingImagesFromCache (imageName, sinceInMillis)))
-							.append("</B>")
+							.append (collapseGroups ? _decimalFormat0.format (AlbumImageDao.getInstance ().getNumMatchingAlbumsFromCache(imageName, sinceInMillis)) + "/" : "")
+							.append (VendoUtils.htmlBold(_decimalFormat0.format (AlbumImageDao.getInstance ().getNumMatchingImagesFromCache (imageName, sinceInMillis))))
 							.append("/")
 							.append (VendoUtils.unitSuffixScaleBytes(AlbumImageDao.getInstance().getAlbumSizeInBytesFromCache(imageName, 0)))
-							.append (")")
-							.append (hasExifDates ? "*" : "");
+							.append (")");
 
 					imagesInSlice.add (image);
 
@@ -2500,9 +2412,7 @@ public class AlbumImages {
 							.append (image.getScaleString ())
 							.append ("/")
 							.append (VendoUtils.unitSuffixScaleBytes(image.getNumBytes()))
-							.append (")")
-//							.append (hasExifDates ? "*" : "");
-							.append (image.hasExifDate() ? "*" : "");
+							.append (")");
 
 				} else { //mode == AlbumMode.DoDir
 					if (!dupsInSlice.isEmpty()) {
@@ -2535,8 +2445,6 @@ public class AlbumImages {
 								.append (")");
 
 					}
-//					details.append (hasExifDates ? "*" : "");
-					details.append (image.hasExifDate() ? "*" : "");
 
 					imagesInSlice.add (image);
 
@@ -2643,14 +2551,14 @@ public class AlbumImages {
 				//conditionally add Image and Album links
 				if (mode == AlbumMode.DoDir || mode == AlbumMode.DoDup) {
 					String filters = imageName;
-					String html = AlbumImages.generateGenericLink(filters, filters, "Image", AlbumMode.DoDir, -1, -1, true, true);
+					String html = AlbumImages.generateGenericLink(filters, filters, "Image", AlbumMode.DoDir, -1, -1, false, true);
 
 					sb.append (addedBreak ? _spacing : _break).append (NL)
 						.append (html).append (NL);
 					addedBreak = true;
 
 					filters = AlbumImage.getBaseName(imageName, false);
-					html = AlbumImages.generateGenericLink(filters, filters, "Album", AlbumMode.DoDir, -1, -1, true, true);
+					html = AlbumImages.generateGenericLink(filters, filters, "Album", AlbumMode.DoDir, -1, -1, false, true);
 
 					sb.append (addedBreak ? _spacing : _break).append (NL)
 						.append (html).append (NL);
@@ -2774,6 +2682,22 @@ public class AlbumImages {
 			}
 		}
 
+		//display latest insert date/time (across all images in map)
+		if (_mapAlbumsToAlbumImages == null) {
+			// no message for now
+
+		} else {
+//			AlbumProfiling.getInstance().enter(5, "latestInsertDate");
+
+			Timestamp latestInsertDate = _mapAlbumsToAlbumImages.values().stream().flatMap(Collection::stream).map(AlbumImage::getInsertDate).max(Timestamp::compareTo).get();
+
+			String message = "latestInsertDate: " + _dateFormat2.format(new Date(latestInsertDate.getTime()));
+			_log.debug("AlbumImages.generateHtml: " + message);
+//			_form.addServletError("Info: " + message);
+
+//			AlbumProfiling.getInstance().exit(5, "latestInsertDate");
+		}
+
 		//check for gaps
 		final Predicate<String> partialAlbumPredicate = Pattern.compile ("^.*-.*[0-9\\[].*$", Pattern.CASE_INSENSITIVE).asPredicate (); //look for digits or open bracket "[" after dash
 		final boolean partialAlbum = Arrays.stream(allFilters).distinct().anyMatch(partialAlbumPredicate); //hack - perhaps overly simple check for partial album
@@ -2862,8 +2786,8 @@ public class AlbumImages {
 								imageString = generateGenericLink(filter, filter, l, albumMode, columns, -1, limitedCompare, true);
 							}
 
-							String message = " this album has " + (gaps == 0 ? "<B>NO</B> gaps" : "a gap of <B>" + gaps + "</B> image(s)" + ranges);
-							_log.debug("AlbumImages.generateHtml: " + l + message.replace("<B>", "").replace("</B>", ""));
+							String message = " this album has " + (gaps == 0 ? VendoUtils.htmlBold("NO") + " gaps" : "a gap of " + VendoUtils.htmlBold(String.valueOf(gaps)) + " image(s)" + ranges);
+							_log.debug("AlbumImages.generateHtml: " + l + message.replace("<B>", "").replace("</B>", "")); //remove bolding for log output
 							_form.addServletError("Info: " + imageString + message);
 						}
 					});
@@ -2871,7 +2795,6 @@ public class AlbumImages {
 			AlbumProfiling.getInstance().exit(5, "check for gaps");
 		}
 		_albumHasGaps = !hasNoGaps.get();
-
 
 		//check for inconsistent numbering
 		if (_mapAlbumsToAlbumImages == null) {
@@ -2941,6 +2864,10 @@ public class AlbumImages {
 				tags = tags.subList(0, maxTagsToShow);
 				tags.add("...");
 			}
+
+			tags = tags.stream()
+					.map(t -> Character.isUpperCase(t.charAt(0)) ? VendoUtils.htmlBold(t) : t) //bold all tags that start with upper case letters
+					.collect(Collectors.toList());
 
 			sb.append (" (")
 				.append(numTagsOriginal)
@@ -3037,7 +2964,7 @@ public class AlbumImages {
 		return allMatchingAlbums;
 	}
 
-//not used, too slow - use AlbumImageDao#getAlbumHasExifData (?)
+//not used, too slow - use AlbumImageDao#get ???
 	///////////////////////////////////////////////////////////////////////////
 //	public List<AlbumImage> getMatchingImagesForImage (final AlbumImage image, final boolean collapseGroups, final long sinceInMillis) {
 //		AlbumProfiling.getInstance ().enter (5);
@@ -3055,72 +2982,6 @@ public class AlbumImages {
 //
 //		return allMatchingImages;
 //	}
-
-	///////////////////////////////////////////////////////////////////////////
-	//creates .BAT file with move commands
-	public void generateExifSortCommands () {
-		StringBuilder sb = new StringBuilder(2048);
-
-//TODO - check filter for wildcards
-
-		int numImages = _imageDisplayList.size ();
-		AlbumFormInfo form = AlbumFormInfo.getInstance ();
-		Path rootPath = FileSystems.getDefault ().getPath (AlbumFormInfo.getInstance ().getRootPath (false));
-		Path moveFile = FileSystems.getDefault ().getPath (rootPath.toString (), "moveRenameGeneratedFile.bat");
-		boolean hasOneFilter = form.getFilters (0).length == 1;
-
-		deleteFile (moveFile, true);
-
-		if (form.getMode () != AlbumMode.DoDir || form.getSortType () != AlbumSortType.ByExif || !hasOneFilter || numImages == 0) {
-
-//TODO - add case for each error, instead of just general "not applicable"
-
-			String error = "AlbumImages.generateExifSortCommands: aborting: not applicable";
-			generateDuplicateImageRenameError (moveFile, error);
-			return;
-		}
-
-		String baseNameDest = form.getFilters (1)[0]; //only uses the first filter
-		String dash = (baseNameDest.contains ("-") ? "" : "-"); //add dash unless already there
-		Path imagePath = FileSystems.getDefault ().getPath (rootPath.toString (), AlbumImageDao.getInstance ().getSubFolderFromImageName (baseNameDest));
-		final String whiteList = "[0-9A-Za-z\\-_]"; //regex - all valid characters for baseNames (disallow wildcards)
-
-		//skip if list is already sorted by name
-		List<AlbumImage> byName = new ArrayList<> (_imageDisplayList);
-		byName.sort(new AlbumImageComparator(AlbumSortType.ByName));
-		if (byName.equals (_imageDisplayList)) {
-			_log.debug ("AlbumImages.generateExifSortCommands: image list is already sorted" + NL);
-
-		} else if (baseNameDest.replaceAll (whiteList, "").length () > 0) {
-			_log.debug ("AlbumImages.generateExifSortCommands: wildcards not allowed" + NL);
-
-		} else {
-			int index = 0;
-			sb.append ("setlocal").append (NL);
-			sb.append ("cd /d ").append (imagePath).append (NL);
-			for (AlbumImage image : _imageDisplayList) {
-				String nexIndex = String.format ("%04d", ++index);
-				sb.append ("move ").append (image.getName ()).append (".jpg ").append (baseNameDest).append (dash).append (nexIndex).append (".jpg").append (NL);
-			}
-			sb.append ("drSleep 0.5").append (NL);
-			sb.append ("mov.exe /renum2 ").append (baseNameDest).append (dash).append ("*.jpg").append (NL);
-		}
-
-		if (moveFile.toFile ().length () > 0 || sb.length () > 0) {
-			try (FileOutputStream outputStream = new FileOutputStream (moveFile.toFile ())) {
-				outputStream.write (sb.toString ().getBytes ());
-				outputStream.flush ();
-				outputStream.close ();
-				if (sb.length () > 0) {
-					_log.debug ("AlbumImages.generateExifSortCommands: move commands written to file: " + moveFile + NL);
-				}
-
-			} catch (IOException ee) {
-				_log.error ("AlbumImages.generateExifSortCommands: error writing output file: " + moveFile + NL);
-				_log.error (ee); //print exception, but no stack trace
-			}
-		}
-	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//creates .BAT file with echo of error message
@@ -3572,36 +3433,6 @@ public class AlbumImages {
 //		return encoded;
 //	}
 
-//for testing exifDate distribution
-//	///////////////////////////////////////////////////////////////////////////
-//	private void generateExifDateStatistics () {
-//		AlbumProfiling.getInstance ().enter (5);
-//
-//		long stats[] = new long[AlbumImage.NumFileExifDates + 1];
-//
-//		for (AlbumImage image : _imageDisplayList) {
-//			Set<Long> uniqueDates = new HashSet<> ();
-//			for (int ii = 0; ii < AlbumImage.NumFileExifDates; ii++) {
-//				Long exifDate = image.getExifDate (ii);
-//				if (exifDate > 0) {
-//					uniqueDates.add (exifDate);
-//				}
-//			}
-//			int numUniqueDates = uniqueDates.size ();
-//			stats[numUniqueDates]++;
-//
-////			if (numUniqueDates == 4) {
-////				_log.debug ("AlbumImages.generateExifDateStatistics: [4] = " + image);
-////			}
-//		}
-//
-//		for (int ii = 0; ii < stats.length; ii++) {
-//			_log.debug ("AlbumImages.generateExifDateStatistics: [" + ii + "] = " + _decimalFormat0.format (stats[ii]));
-//		}
-//
-//		AlbumProfiling.getInstance ().exit (5);
-//	}
-
 	///////////////////////////////////////////////////////////////////////////
 	//slopPercent specifies the allowable variation from exactly equal that will still be considered equal
 	//similar code in AlbumOrientation#getOrientation
@@ -3881,7 +3712,7 @@ public class AlbumImages {
 		final private AtomicBoolean _shutdownFlag;
 		final private AlbumFormInfo _form;
 
-		public static final AlbumImage _DummyImage = new AlbumImage (1, "", "", 0, 0, 0, 0, "", 0, 0, 0, 0);
+		public static final AlbumImage _DummyImage = new AlbumImage (1, "", "", 0, 0, 0, 0, null, "");
 		public static final AlbumImagePair DONE_MARKER = new AlbumImagePair(_DummyImage, _DummyImage);
 	}
 
@@ -3902,19 +3733,31 @@ public class AlbumImages {
 
 			int maxItemsToPrint = 10;
 
-			//column 1: date distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
-			List<String> dateDist = new ArrayList<>();
+			//column 1: modified distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
+			List<String> modifiedDist = new ArrayList<>();
 			{
-				Map<LocalDate, List<AlbumImage>> dateMap = _imageDisplayList.stream()
+				Map<LocalDate, List<AlbumImage>> modifiedMap = _imageDisplayList.stream()
 						.collect(Collectors.groupingBy(i -> Instant.ofEpochMilli(i.getModified()).atZone(ZoneId.systemDefault()).toLocalDate()));
-				dateDist.add(topBottom + " " + maxItemsToPrint + " by date");
-				dateMap.keySet().stream()
+				modifiedDist.add(topBottom + " " + maxItemsToPrint + " by modified date");
+				modifiedMap.keySet().stream()
 						.sorted(reverseSort ? Comparator.reverseOrder() : Comparator.naturalOrder())
 						.limit(maxItemsToPrint)
-						.forEach(d -> dateDist.add(d + " -> " + dateMap.get(d).size() + " images"));
+						.forEach(d -> modifiedDist.add(d + " -> " + modifiedMap.get(d).size() + " images"));
 			}
 
-			//column 2: size in pixels distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
+			//column 2: insert distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
+			List<String> insertDist = new ArrayList<>();
+			{
+				Map<LocalDate, List<AlbumImage>> insertMap = _imageDisplayList.stream()
+						.collect(Collectors.groupingBy(i -> i.getInsertDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()));
+				insertDist.add(topBottom + " " + maxItemsToPrint + " by insert date");
+				insertMap.keySet().stream()
+						.sorted(reverseSort ? Comparator.reverseOrder() : Comparator.naturalOrder())
+						.limit(maxItemsToPrint)
+						.forEach(d -> insertDist.add(d + " -> " + insertMap.get(d).size() + " images"));
+			}
+
+			//column 3: size in pixels distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
 			List<String> pixelsDist = new ArrayList<>();
 			{
 				Map<String, String> dimensionToPixelsMap = new ConcurrentHashMap<>();
@@ -3934,11 +3777,10 @@ public class AlbumImages {
 						.forEach(p -> pixelsDist.add(p.replaceAll("<.*?>", "") + " -> " + pixelMap.get(p).size() + " images")); //lazy regex
 			}
 
-			//column 3: size in bytes distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
+			//column 4: size in bytes distribution (note this only shows images actually in _imageDisplayList, not all images included by filters)
 			List<String> bytesDist = new ArrayList<>();
 			{
-				final long roundToBytes = 256;
-				final long roundToKB = roundToBytes * 1024;
+				final long roundToKB = 256 * 1024; //kilobytes
 				Map<Long, List<AlbumImage>> bytesMap = _imageDisplayList.stream()
 						.collect(Collectors.groupingBy(i -> VendoUtils.roundUp(i.getNumBytes(), roundToKB)));
 				bytesDist.add(topBottom + " " + maxItemsToPrint + " by bytes (rounded)");
@@ -3948,14 +3790,15 @@ public class AlbumImages {
 						.forEach(b -> bytesDist.add(VendoUtils.unitSuffixScaleBytes(VendoUtils.roundUp(b, roundToKB)) + " -> " + bytesMap.get(b).size() + " images"));
 			}
 
-			final int[] fieldWidths = {32, 38, 32}; //TODO - calculate from data
+			final int[] fieldWidths = {32, 32, 38, 32}; //TODO - calculate from data
 
-			maxItemsToPrint = Math.max(dateDist.size(), Math.max(pixelsDist.size(), bytesDist.size()));
+			maxItemsToPrint = IntStream.of(modifiedDist.size(), insertDist.size(), pixelsDist.size(), bytesDist.size()).max().getAsInt();
 			for (int ii = 0; ii < maxItemsToPrint; ii++) {
 				sb.append(NL);
-				sb.append(String.format("%-" + fieldWidths[0] + "s", ii < dateDist.size() ? dateDist.get(ii) : " "));
-				sb.append(String.format("%-" + fieldWidths[1] + "s", ii < pixelsDist.size() ? pixelsDist.get(ii) : " "));
-				sb.append(String.format("%-" + fieldWidths[2] + "s", ii < bytesDist.size() ? bytesDist.get(ii) : " "));
+				sb.append(String.format("%-" + fieldWidths[0] + "s", ii < modifiedDist.size() ? modifiedDist.get(ii) : " "));
+				sb.append(String.format("%-" + fieldWidths[1] + "s", ii < insertDist.size() ? insertDist.get(ii) : " "));
+				sb.append(String.format("%-" + fieldWidths[2] + "s", ii < pixelsDist.size() ? pixelsDist.get(ii) : " "));
+				sb.append(String.format("%-" + fieldWidths[3] + "s", ii < bytesDist.size() ? bytesDist.get(ii) : " "));
 			}
 
 			AlbumProfiling.getInstance().exit(5);
@@ -3973,7 +3816,7 @@ public class AlbumImages {
 						return imageNumberMatcher.group(1);
 					} else {
 						_log.warn("AlbumImages.checkImageNamesForInconsistentNumbering: imageName does not match pattern: " + s);
-						return ""; //not ideal, but this will cause the returned Set to have 0 as one of the values and result in a message like "Inconsistent numbering: [0, 3]"
+						return ""; //HACK - not ideal, but this will cause the returned Set to have 0 as one of the values and result in a message like "Inconsistent numbering: [0, 3]"
 					}
 				})
 				.sorted(new AlphanumComparator())
@@ -4156,10 +3999,11 @@ public class AlbumImages {
 	private static final String _spacing = "&nbsp;";
 
 	private static final String NL = System.lineSeparator();
-	private static final FastDateFormat _dateFormat = FastDateFormat.getInstance ("MM/dd/yy HH:mm"); //Note SimpleDateFormat is not thread safe
+	private static final FastDateFormat _dateFormat1 = FastDateFormat.getInstance ("MM/dd/yy HH:mm"); //Note SimpleDateFormat is not thread safe
+	private static final FastDateFormat _dateFormat2 = FastDateFormat.getInstance ("MM/dd/yy HH:mm:ss"); //Note SimpleDateFormat is not thread safe
 	private static final DecimalFormat _decimalFormat0 = new DecimalFormat ("###,##0"); //format as integer
 	private static final DecimalFormat _decimalFormat1 = new DecimalFormat ("###,##0.0");
-	private static final DecimalFormat _decimalFormat2 = new DecimalFormat ("###,##0.00");
+//	private static final DecimalFormat _decimalFormat2 = new DecimalFormat ("###,##0.00");
 	private static final DateTimeFormatter _dateTimeFormatter = DateTimeFormatter.ofPattern ("mm'm':ss's'"); //for example: 03m:12s (note this wraps values >= 60 minutes)
 	private static final String _basePath = "D:/Netscape/Program/"; //need trailing slash
 

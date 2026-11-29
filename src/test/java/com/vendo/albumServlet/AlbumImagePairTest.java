@@ -47,8 +47,7 @@ public class AlbumImagePairTest {
 
 	///////////////////////////////////////////////////////////////////////////
 	private AlbumImage createAlbumImage(String name) {
-		return new AlbumImage(101, name, "sub", 10, 10, 10, 10,
-				"rbg", 10, 10, 10, 10);
+		return new AlbumImage(101, name, "sub", 10, 10, 10, 10, null, "rbg");
 	}
 
 	///////////////////////////////////////////////////////////////////////////

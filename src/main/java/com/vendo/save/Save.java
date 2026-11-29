@@ -10,7 +10,8 @@ public class Save
 	public static void main (String args[])
 	{
 //		String filename = "save.default.dat";
-		String filename = "save.dave.dat";
+//		String filename = "save.dave.dat";
+		String filename = "C:\\Users\\java\\vendo\\src\\main\\java\\com\\vendo\\save\\save.kevin.dat";
 		if (args.length >= 1)
 			filename = args[0];
 

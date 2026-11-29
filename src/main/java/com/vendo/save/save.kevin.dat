@@ -1,26 +1,28 @@
-Inflation = 0
+#Inflation = 3.5
+Inflation = 3
 BirthDate = 4/1998
 RetirementAge = 65
 
 [No. 1]
 Name = Roth IRA
-Balance = 48361
+Balance = 50130
 AnnualContribution = 7500
-GrowthRateOfInvestment = 7
+GrowthRateOfInvestment = 10
 GrowthRateOfContribution = 1
 
 [No. 2]
 Name = Roth 401(k)
-Balance = 15694
-AnnualContribution = 10500
-GrowthRateOfInvestment = 7
+Balance = 16633
+#now 20%
+AnnualContribution = 13200
+GrowthRateOfInvestment = 10
 GrowthRateOfContribution = 1
 
 [No. 3]
 Name = Taxable
 Balance = 0
 AnnualContribution = 0
-GrowthRateOfInvestment = 6
+GrowthRateOfInvestment = 9
 GrowthRateOfContribution = 0
 
 
@@ -33,6 +35,26 @@ GrowthRateOfContribution = 0
 
 #--------------------------------------------------------------------------------------------
 #NEWEST AT TOP
+
+#--------------------------------------------------------------------------------------------
+#11/16/26 - balances
+
+#Vanguard ROTH IRA
+#VHT        3965
+#VBR       11983
+#VTI       15131
+#VOO       14685
+#subtotal  45767
+
+#Fidelity ROTH IRA
+#IXUS          ?
+#ITOT          ?
+#subtotal   4363 (did not get new value, using previous value)
+
+#Fidelity ROTH 401(k) (increased employeee contributions to 20% on this day)
+#subtotal  16633
+
+#total     66763
 
 #--------------------------------------------------------------------------------------------
 #10/22/26 - balances

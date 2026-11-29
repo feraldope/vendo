@@ -82,7 +82,7 @@ public class FundsMetaData extends RetirementBaseData implements Comparator<Fund
 
 	///////////////////////////////////////////////////////////////////////////
 	public boolean isCash() {
-		return fundType == FundsEnum.FundType.Cash;
+		return fundType == FundsEnum.FundType.Cash || fundType == FundsEnum.FundType.MoneyMarket;
 	}
 
 	///////////////////////////////////////////////////////////////////////////

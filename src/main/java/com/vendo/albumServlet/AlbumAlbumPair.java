@@ -14,11 +14,9 @@ import java.util.stream.Collectors;
 //import org.apache.logging.log4j.*;
 
 
-public class AlbumAlbumPair
-{
+public class AlbumAlbumPair {
 	///////////////////////////////////////////////////////////////////////////
-	public AlbumAlbumPair(String joinedNames, AlbumImagePair imagePair)
-	{
+	public AlbumAlbumPair(String joinedNames, AlbumImagePair imagePair) {
 		_joinedNames = joinedNames;
 
 		if (imagePair != null) {
@@ -34,51 +32,43 @@ public class AlbumAlbumPair
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public void addImagePair(AlbumImagePair imagePair)
-	{
+	public void addImagePair(AlbumImagePair imagePair) {
 		_imagePairs.add(imagePair);
 		incrementNumberOfDuplicateMatches (imagePair.getImage1 ().compareToByPixels (imagePair.getImage2 ())); //pass pixelDiff
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public Set<AlbumImagePair> getImagePairs ()
-	{
+	public Set<AlbumImagePair> getImagePairs() {
 		return _imagePairs;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getJoinedNames()
-	{
+	public String getJoinedNames() {
 		return _joinedNames;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getBaseName(int index)
-	{
+	public String getBaseName(int index) {
 		return _baseNames.get(index);
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public List<String> getBaseNames()
-	{
+	public List<String> getBaseNames() {
 		return _baseNames;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int getNumberOfImagesInAlbum (int index)
-	{
+	public int getNumberOfImagesInAlbum (int index) {
 		return _numberOfImagesInAlbum[index];
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	private int getNumberOfDuplicateMatches ()
-	{
+	private int getNumberOfDuplicateMatches () {
 		return _numberOfDuplicateMatches;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	private void incrementNumberOfDuplicateMatches (int pixelDiff)
-	{
+	private void incrementNumberOfDuplicateMatches (int pixelDiff) {
 		++_numberOfDuplicateMatches;
 
 		if (pixelDiff == 0) {
@@ -91,29 +81,25 @@ public class AlbumAlbumPair
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public boolean pairRepresentsDuplicates ()
-	{
+	public boolean pairRepresentsDuplicates () {
 		return getNumberOfDuplicateMatches () > 0;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public boolean secondAlbumRepresentsExactDuplicate ()
-	{
+	public boolean secondAlbumRepresentsExactDuplicate () {
 		return (getNumberOfImagesInAlbum (1) == getNumberOfDuplicateMatches ())
 				&& (_numberOfImagesOfEqualSize + _numberOfImagesWhereFirstIsLarger == getNumberOfDuplicateMatches());
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public boolean secondAlbumRepresentsNearDuplicate ()
-	{
+	public boolean secondAlbumRepresentsNearDuplicate () {
 		final int slop = 2;
 		return ((Math.abs (getNumberOfImagesInAlbum (1) - getNumberOfDuplicateMatches ()) <= slop) &&
 				(Math.abs (getNumberOfDuplicateMatches() - _numberOfImagesOfEqualSize - _numberOfImagesWhereFirstIsLarger) <= slop));
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getDetailString(boolean enableHighlight)
-	{
+	public String getDetailString(boolean enableHighlight) {
 		if (_imagePairs.isEmpty()) {
 			return "<no image pairs>";
 		}

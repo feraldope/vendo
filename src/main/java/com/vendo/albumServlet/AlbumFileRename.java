@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 
 
 public class AlbumFileRename {
-	private enum Mode {RenameAlbum, RenameImage, Push}
+	private enum Mode {CopyImages, Push, RenameAlbum, RenameImages}
 
 	///////////////////////////////////////////////////////////////////////////
 	public static void main (String[] args) {
@@ -45,6 +45,8 @@ public class AlbumFileRename {
 
 	///////////////////////////////////////////////////////////////////////////
 	private Boolean processArgs (String[] args) {
+		Integer destIndex = null;
+
 		for (int ii = 0; ii < args.length; ii++) {
 			System.out.println ("arg" + ii + " = <" + args[ii] + ">");
 		}
@@ -65,14 +67,17 @@ public class AlbumFileRename {
 				} else if (arg.equalsIgnoreCase ("test")) {
 					_testMode = true;
 
-				} else if (arg.equalsIgnoreCase ("ma")) {
-					_mode = Mode.RenameAlbum;
-
-				} else if (arg.equalsIgnoreCase ("mi")) {
-					_mode = Mode.RenameImage;
+				} else if (arg.equalsIgnoreCase ("copyImages")) {
+					_mode = Mode.CopyImages;
 
 				} else if (arg.equalsIgnoreCase ("push")) {
 					_mode = Mode.Push;
+
+				} else if (arg.equalsIgnoreCase ("renameAlbum")) {
+					_mode = Mode.RenameAlbum;
+
+				} else if (arg.equalsIgnoreCase ("renameImages")) {
+					_mode = Mode.RenameImages;
 
 				} else if (arg.equalsIgnoreCase ("rootPath")) {
 					try {
@@ -86,6 +91,20 @@ public class AlbumFileRename {
 						_extension = args[++ii];
 					} catch (ArrayIndexOutOfBoundsException exception) {
 						displayUsage ("Missing value for /" + arg, true);
+					}
+
+				} else if (arg.equalsIgnoreCase ("destIndex") || arg.equalsIgnoreCase ("di")) {
+					try {
+						String destIndexString = args[++ii];
+						destIndex = Integer.parseInt (destIndexString);
+						if (destIndex < 0) {
+							throw (new NumberFormatException());
+						}
+						_destIndexLeadingZeroes = destIndexString.length() - destIndexString.replaceAll("^0+", "").length();
+					} catch (ArrayIndexOutOfBoundsException exception) {
+						displayUsage ("Missing values for /" + arg, true);
+					} catch (NumberFormatException exception) {
+						displayUsage ("Invalid value for /" + arg + " '" + args[ii] + "'", true);
 					}
 
 				} else if (arg.equalsIgnoreCase ("digits") || arg.equalsIgnoreCase ("d")) {
@@ -159,12 +178,24 @@ public class AlbumFileRename {
 		}
 
 		//check for required args and handle defaults
+		if (_mode == null) {
+			displayUsage ("<mode> not specified", true);
+		}
+
 		if (_inPattern == null) {
 			displayUsage ("<inPattern> not specified", true);
 		}
 
 		if (_mode == Mode.Push && !_inPattern.endsWith("*")) {
 			_inPattern += "*"; //avoid issues with Command Prompt expanding wildcards
+		}
+
+		if (destIndex == null) {
+			if (_mode == Mode.CopyImages) {
+				displayUsage("<destIndex> not specified", true);
+			}
+		} else {
+			_destIndex = destIndex;
 		}
 
 		if (_outPattern == null) {
@@ -219,6 +250,8 @@ public class AlbumFileRename {
 			_log.debug("_extension = " + _extension);
 			_log.debug("_startIndex = " + _startIndex);
 			_log.debug("_endIndex = " + _endIndex);
+			_log.debug("_destIndex = " + _destIndex);
+			_log.debug("_destIndexLeadingZeroes = " + _destIndexLeadingZeroes);
 			_log.debug("_exactDigits = " + _exactDigits);
 			_log.debug("_renumDigits = " + _renumDigits);
 			_log.debug("_mode = " + _mode);
@@ -234,8 +267,8 @@ public class AlbumFileRename {
 		if (message != null) {
 			msg = message + NL;
 		}
-		msg += "Usage: " + _AppName + " <inPattern> <outPattern> [/debug] [/rootPath <root folder>] [/ri|/rangeInclusive <start index> [<end index>]] " +
-				"[/ext <extension>] [mi|ma (mode=album or mode=image)] [/d|/digits <exact number of image/album digits to match>] [/renum <number of digits to use when generating output filename>]";
+		msg += "Usage: " + _AppName + " <inPattern> <outPattern> [/debug] [/force] [/rootPath <root folder>] [/ri|/rangeInclusive <start index> [<end index>]] " +
+				"[/ext <extension>] [/copyImages|/push|/renameAlbum|/renameImages] [/d|/digits <exact number of image/album digits to match>] [/renum <number of digits to use when generating output filename>]";
 		System.err.println ("Error: " + msg + NL);
 
 		if (exit) {
@@ -245,7 +278,7 @@ public class AlbumFileRename {
 
 	///////////////////////////////////////////////////////////////////////////
 	private boolean run () {
-		final int maxToPrint = 6;
+		final int maxToPrint = 5;
 
 		_sourceSubFolder = VendoUtils.appendSystemSlash(_rootPath + "jroot/" + AlbumImageDao.getInstance ().getSubFolderFromImageName (_inPattern));
 		_destSubFolder = VendoUtils.appendSystemSlash(_rootPath + "jroot/" + AlbumImageDao.getInstance ().getSubFolderFromImageName (_outPattern));
@@ -271,8 +304,8 @@ public class AlbumFileRename {
 			_log.debug(printListSortedWithLimit("destFileListInSubFolder", destFileListInSubFolder, maxToPrint, NL));
 		}
 
-		boolean sourceFilesInRoot = sourceFileListInRoot.size() > 0;
-		boolean sourceFilesInSubFolder = sourceFileListInSubFolder.size() > 0;
+		boolean sourceFilesInRoot = !sourceFileListInRoot.isEmpty();
+		boolean sourceFilesInSubFolder = !sourceFileListInSubFolder.isEmpty();
 
 		if (!sourceFilesInRoot && !sourceFilesInSubFolder) {
 			System.out.println(NL + "Error: no source files found in any of:" + NL
@@ -297,8 +330,9 @@ public class AlbumFileRename {
 		}
 
 		List<String> sourceFileListToUse = sourceFilesInRoot ? sourceFileListInRoot : sourceFileListInSubFolder;
+		List<String> destFileListToUse = !destFileListInRoot.isEmpty() ? destFileListInRoot : destFileListInSubFolder;
 
-		//filter based on _exactDigits and _startIndex and _endIndex
+		//filter the list based on _exactDigits and _startIndex and _endIndex
 		List<String> filteredSourceFileList = filterSourceFileList(sourceFileListToUse);
 
 		if (filteredSourceFileList.size() != sourceFileListToUse.size()) {
@@ -323,7 +357,7 @@ public class AlbumFileRename {
 			}
 		}
 
-		int calculatedRenumDigits = filteredSourceFileList.size() >= 1000 ? 4 : filteredSourceFileList.size() >= 100 ? 3 : 2;
+		int calculatedRenumDigits = calculateRenumDigits(filteredSourceFileList, destFileListToUse);
 		_renumDigits = Math.max(_renumDigits, calculatedRenumDigits);
 		if (_Debug) {
 			_log.info("_renumDigits = " + _renumDigits);
@@ -337,10 +371,10 @@ public class AlbumFileRename {
 		}
 
 		try {
-			moveFilesAndUpdateUndoCommands (fileNamePairs);
+			processFilesAndUpdateUndoCommands (fileNamePairs);
 
 		} catch (Exception ee) {
-			_log.error("Error from moveFilesAndUpdateUndoCommands, " + _filesProcessed  + " of " + fileNamePairs.size() + " files processed.", ee);
+			_log.error("Error from processFilesAndUpdateUndoCommands, " + _filesProcessed  + " of " + fileNamePairs.size() + " files processed.", ee);
 		}
 
 		if (!_testMode) {
@@ -365,9 +399,9 @@ public class AlbumFileRename {
 			throw new RuntimeException("Not implemented yet: more than one '*' in patterns");
 		}
 
-		int destIndexInt = 0;
+		int destIndexInt = _destIndex;
 		int groupToReplace = _mode == Mode.RenameAlbum ? 1 : 2;
-		String format = _renumDigits != null ? "%0" + _renumDigits + "d" : "%d";
+		String format = _renumDigits != null ? "%0" + (_renumDigits + _destIndexLeadingZeroes) + "d" : "%d";
 
 		final Pattern middlePattern = Pattern.compile(inPatternParts.get(0) + "(.*)" + inPatternParts.get(1), Pattern.CASE_INSENSITIVE);
 
@@ -381,10 +415,10 @@ public class AlbumFileRename {
 
 			if (_renumDigits != null) {
 				if (_mode == Mode.RenameAlbum) {
-					throw new RuntimeException("Not implemented yet: combination of /renum and /ma");
+					throw new RuntimeException("Not implemented yet: combination of /renum and /renameAlbum");
 				}
 
-				String destIndexString = String.format(format, ++destIndexInt);
+				String destIndexString = String.format(format, destIndexInt++);
 				Matcher renumMatcher = _imageNamePattern.matcher(outFile);
 				if (renumMatcher.find()) {
 					outFile = new StringBuilder(outFile).replace(renumMatcher.start(groupToReplace), renumMatcher.end(groupToReplace), destIndexString).toString();
@@ -401,12 +435,14 @@ public class AlbumFileRename {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public int moveFilesAndUpdateUndoCommands (List<VPair<String, String>> fileNamePairs) throws Exception {
+	public int processFilesAndUpdateUndoCommands (List<VPair<String, String>> fileNamePairs) throws Exception {
+		final String destFileSuffix = _mode == Mode.CopyImages ? AlbumFormInfo._DeleteSuffix : "";
+
 		for (VPair<String, String> fileNamePair : fileNamePairs) {
-			boolean status = moveFile(fileNamePair.getFirst(), fileNamePair.getSecond());
+			boolean status = processFile(fileNamePair.getFirst(), fileNamePair.getSecond());
 
 			if (status) {
-				_undoCommands.add(VendoUtils.toBackSlashes("move " + fileNamePair.getSecond() + " " + fileNamePair.getFirst()));
+				_undoCommands.add(VendoUtils.toBackSlashes("move " + fileNamePair.getSecond() + " " + fileNamePair.getFirst() + destFileSuffix));
 				_filesProcessed++;
 			}
 		}
@@ -415,20 +451,26 @@ public class AlbumFileRename {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	private boolean moveFile (String srcName, String destName) throws Exception {
+	private boolean processFile (String srcName, String destName) throws Exception {
 		Path src = FileSystems.getDefault ().getPath (srcName);
 		Path dest = FileSystems.getDefault ().getPath (destName);
 
 		if (Files.exists (dest)) {
-			_log.error ("moveFile: destination file already exists: " + dest);
+			_log.error ("processFile: destination file already exists: " + dest);
 			return false;
 		}
 
 		if (_testMode) {
-			System.out.println("TestMode: move " + srcName + " " + destName);
+			System.out.println("TestMode: " + (_mode == Mode.CopyImages ? "copy " : "move ") + srcName + " " + destName);
 		} else {
-			System.out.println("move " + srcName + " " + destName);
-			Files.move(src, dest, StandardCopyOption.ATOMIC_MOVE);
+			if (_mode == Mode.CopyImages) {
+				System.out.println("copy " + srcName + " " + destName);
+				Files.copy(src, dest, StandardCopyOption.COPY_ATTRIBUTES);
+
+			} else {
+				System.out.println("move " + srcName + " " + destName);
+				Files.move(src, dest, StandardCopyOption.ATOMIC_MOVE);
+			}
 		}
 
 		return true;
@@ -476,6 +518,10 @@ public class AlbumFileRename {
 	// fileName is string in form: <image name><album number>-<image number>.<extension>
 	public String extractNumberFromFileName (String fileName) {
 		int group = _mode == Mode.RenameAlbum ? 1 : 2;
+
+		return extractNumberFromFileName(fileName, group);
+	}
+	public String extractNumberFromFileName (String fileName, int group) {
 		Matcher matcher = _imageNamePattern.matcher(fileName);
 
 		return matcher.find () ? matcher.group(group) : null;
@@ -489,6 +535,22 @@ public class AlbumFileRename {
 		}
 
 		return null;
+	}
+
+	///////////////////////////////////////////////////////////////////////////
+	int calculateRenumDigits(List<String> sourceFileList, List<String> destFileList) {
+		int calculatedRenumDigits;
+
+		if (_mode == Mode.CopyImages) {
+			List<String> fileListToUse = !destFileList.isEmpty() ? destFileList : sourceFileList;
+			String filename = fileListToUse.get(fileListToUse.size() - 1);
+			calculatedRenumDigits = extractNumberFromFileName(filename, 2).length();
+
+		} else {
+			calculatedRenumDigits = sourceFileList.size() >= 1000 ? 4 : sourceFileList.size() >= 100 ? 3 : 2;
+		}
+
+		return calculatedRenumDigits;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -513,7 +575,9 @@ public class AlbumFileRename {
 	private Integer _renumDigits = null;
 	private int _startIndex = 0;
 	private int _endIndex = Integer.MAX_VALUE;
-	private Mode _mode = Mode.RenameImage;
+	private int _destIndex = 1;
+	private int _destIndexLeadingZeroes = 0;
+	private Mode _mode = null;
 
 	public static boolean _Debug = false;
 

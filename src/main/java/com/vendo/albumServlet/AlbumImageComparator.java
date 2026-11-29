@@ -13,32 +13,18 @@ public class AlbumImageComparator implements Comparator<AlbumImage> {
 	public AlbumImageComparator (AlbumSortType sortType) {
 		this.sortType = sortType;
 		sortFactor = 1;
-
-		exifDateIndex = 0;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	public AlbumImageComparator (AlbumSortType sortType, boolean reverseSort) {
 		this.sortType = sortType;
 		sortFactor = reverseSort ? -1 : 1;
-
-		exifDateIndex = 0;
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	public AlbumImageComparator (AlbumSortType sortType, int exifDateIndex) {
-		this.sortType = sortType;
-		sortFactor = 1;
-
-		this.exifDateIndex = exifDateIndex;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	public AlbumImageComparator (AlbumFormInfo form) {
 		sortType = form.getSortType ();
 		sortFactor = form.getReverseSort () ? -1 : 1;
-
-		exifDateIndex = form.getExifDateIndex ();
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -283,12 +269,9 @@ public class AlbumImageComparator implements Comparator<AlbumImage> {
 		}
 			break;
 
-		case ByExif: //ascending
-			value1 = (long) image1.compareExifDates(image2, exifDateIndex);
-			break;
-
 		case ByName: //nothing to do - will fall through to return comparison of names
-		}
+
+		} //end switch statement
 
 		if (sortType.isComparatorUsesAlbumImageCache()) {
 			if (value1 == null) {
@@ -313,7 +296,6 @@ public class AlbumImageComparator implements Comparator<AlbumImage> {
 	private final AlbumSortType sortType;
 	private final int sortFactor;
 
-	private final int exifDateIndex;
 	private final boolean collapseGroups = AlbumFormInfo.getInstance().getCollapseGroups();
 	private final AlbumMode albumMode = AlbumFormInfo.getInstance().getMode();
 	private final Random random = new Random();

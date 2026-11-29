@@ -7,6 +7,7 @@ import com.vendo.vendoUtils.VendoUtils;
 import org.apache.commons.lang3.time.FastDateFormat;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.checkerframework.checker.nullness.qual.NonNull;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -566,7 +567,7 @@ public class AlbumFileBackup {
 		try {
 			Files.walkFileTree (folder, new SimpleFileVisitor<Path> () {
 				@Override
-				public FileVisitResult visitFile (Path file, BasicFileAttributes attrs) {
+				public FileVisitResult visitFile (@NonNull Path file, @NonNull BasicFileAttributes attrs) {
 					lastPathHandled.set(file.toString());
 
 					String filename = file.getFileName ().toString ();
@@ -588,7 +589,7 @@ public class AlbumFileBackup {
 				}
 
 				@Override
-				public FileVisitResult visitFileFailed (Path file, IOException ex) {
+				public FileVisitResult visitFileFailed (@NonNull Path file, IOException ex) {
 					lastPathHandled.set(file.toString());
 
 					if (ex != null) {
@@ -599,7 +600,7 @@ public class AlbumFileBackup {
 				}
 
 				@Override
-				public FileVisitResult postVisitDirectory (Path dir, IOException ex) {
+				public FileVisitResult postVisitDirectory (@NonNull Path dir, IOException ex) {
 					lastPathHandled.set(dir.toString());
 
 					if (ex != null) {
@@ -631,8 +632,8 @@ public class AlbumFileBackup {
 											  ConcurrentHashMap<String, Collection<AlbumImageFileDetails>> destMap,
 											  ConcurrentHashMap<String, Collection<AlbumImageFileDetails>> diffMap,
 											  ConcurrentHashMap<String, Collection<AlbumImageFileDetails>> orphanMap) {
-		final ConcurrentHashMap<String, String> folderDetailStringMap = new ConcurrentHashMap();
-		final CountDownLatch endGate = new CountDownLatch (sourceMap.keySet ().size ());
+		final ConcurrentHashMap<String, String> folderDetailStringMap = new ConcurrentHashMap<>();
+		final CountDownLatch endGate = new CountDownLatch (sourceMap.size ());
 
 //TODO - handle case where sourceMap.keySet() is not the same as destMap.keySet())
 

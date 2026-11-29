@@ -37,10 +37,9 @@ import java.util.stream.Collectors;
 //import org.apache.logging.log4j.*;
 
 
-public class VendoUtils
-{
+public class VendoUtils {
 	///////////////////////////////////////////////////////////////////////////
-	private VendoUtils (){
+	private VendoUtils () {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
@@ -321,59 +320,49 @@ public class VendoUtils
 	// Uses the internal Reflection class
 	private static class ReflectionMethod extends GetCallerClassNameMethod {
 		@Override
-		public String getCallerClassName (int callStackDepth)
-		{
+		public String getCallerClassName (int callStackDepth) {
 			return sun.reflect.Reflection.getCallerClass (callStackDepth).getName ();
 		}
 		@Override
-		public String getMethodName ()
-		{
+		public String getMethodName () {
 			return "Reflection";
 		}
 	}
 	// Get a stack trace from the current thread
 	private static class ThreadStackTraceMethod extends GetCallerClassNameMethod {
 		@Override
-		public String  getCallerClassName (int callStackDepth)
-		{
+		public String  getCallerClassName (int callStackDepth) {
 			return Thread.currentThread ().getStackTrace ()[callStackDepth].getClassName ();
 		}
 		@Override
-		public String getMethodName ()
-		{
+		public String getMethodName () {
 			return "Current Thread StackTrace";
 		}
 	}
 	// Get a stack trace from a new Throwable
 	private static class ThrowableStackTraceMethod extends GetCallerClassNameMethod {
 		@Override
-		public String getCallerClassName (int callStackDepth)
-		{
+		public String getCallerClassName (int callStackDepth) {
 			return new Throwable ().getStackTrace ()[callStackDepth].getClassName ();
 		}
 		@Override
-		public String getMethodName ()
-		{
+		public String getMethodName () {
 			return "Throwable StackTrace";
 		}
 	}
 	// Use the SecurityManager.getClassContext ()
 	private static class SecurityManagerMethod extends GetCallerClassNameMethod {
 		@Override
-		public String  getCallerClassName (int callStackDepth)
-		{
+		public String  getCallerClassName (int callStackDepth) {
 			return _mySecurityManager.getCallerClassName (callStackDepth);
 		}
 		@Override
-		public String getMethodName ()
-		{
+		public String getMethodName () {
 			return "SecurityManager";
 		}
 		// A custom security manager that exposes the getClassContext () information
-		static class MySecurityManager extends SecurityManager
-		{
-			public String getCallerClassName (int callStackDepth)
-			{
+		static class MySecurityManager extends SecurityManager {
+			public String getCallerClassName (int callStackDepth) {
 				return getClassContext ()[callStackDepth].getName ();
 			}
 		}
@@ -507,9 +496,8 @@ public class VendoUtils
 				}
 				String pathChar = path.substring (0, 1);
 //NOTE - this should match the file system of the server (case-insensitive on Windows; case-sensitive on unix)
-				if (pathChar.compareToIgnoreCase (pattChar) != 0)
-//				if (pathChar.compareTo (pattChar) != 0)
-				{
+				if (pathChar.compareToIgnoreCase (pattChar) != 0) {
+//				if (pathChar.compareTo (pattChar) != 0) {
 					return false;
 				}
 			}
@@ -1328,10 +1316,14 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
+	public static String htmlBold (String str) {
+		return "<B>" + str + "</B>";
+	}
+
+	///////////////////////////////////////////////////////////////////////////
 	public static final Comparator<String> caseInsensitiveStringComparator = new Comparator<String> () {
 		@Override
-		public int compare (String s1, String s2)
-		{
+		public int compare (String s1, String s2) {
 			return s1.compareToIgnoreCase (s2);
 		}
 	};
@@ -1339,8 +1331,7 @@ public class VendoUtils
 	///////////////////////////////////////////////////////////////////////////
 //	public static final Comparator<String> caseSensitiveStringComparator = new Comparator<String> () {
 //		@Override
-//		public int compare (String s1, String s2)
-//		{
+//		public int compare (String s1, String s2) {
 //			return s1.compareTo (s2);
 //		}
 //	};
@@ -1380,28 +1371,23 @@ public class VendoUtils
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public static boolean hasConsole ()
-	{
+	public static boolean hasConsole () {
 		return ConsoleUtil.has_console ();
 	}
-	public static void printWithColor (Short fg, String line)
-	{
+	public static void printWithColor (Short fg, String line) {
 		final Short bg = Win32.CONSOLE_BACKGROUND_COLOR_BLACK;
 		final boolean includeNewLine = true;
 		printWithColor (bg, fg, line, includeNewLine);
 	}
-	public static void printWithColor (Short fg, String line, boolean includeNewLine)
-	{
+	public static void printWithColor (Short fg, String line, boolean includeNewLine) {
 		final Short bg = Win32.CONSOLE_BACKGROUND_COLOR_BLACK;
 		printWithColor (bg, fg, line, includeNewLine);
 	}
-	public static void printWithColor (Short bg, Short fg, String line)
-	{
+	public static void printWithColor (Short bg, Short fg, String line) {
 		final boolean includeNewLine = true;
 		printWithColor (bg, fg, line, includeNewLine);
 	}
-	public synchronized static void printWithColor (Short bg, Short fg, String line, boolean includeNewLine)
-	{
+	public synchronized static void printWithColor (Short bg, Short fg, String line, boolean includeNewLine) {
 		try {
 			if (includeNewLine) {
 				ConsoleUtil.static_color_println (System.out, line, bg, fg);

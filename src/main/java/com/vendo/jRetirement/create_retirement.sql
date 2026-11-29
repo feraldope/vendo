@@ -154,11 +154,12 @@ SELECT p.downloaded_timestamp as time,
        f.fund_type,
        f.management_style,
        f.category,
-       f.investment_style,       
+       f.investment_style,
        case
           when f.fund_type = 'BondETF' then 'Bond'
           when f.fund_type = 'BondFund' then 'Bond'
           when f.fund_type = 'Cash' then 'Cash'
+--        when f.fund_type = 'MoneyMarket' then 'Cash'
           when f.fund_type = 'Crypto' then 'Equity'
           when f.fund_type = 'StockETF' then 'Equity'
           when f.fund_type = 'StockFund' then 'Equity'
@@ -376,7 +377,7 @@ select * from account_history_data where run_date = '2024-07-29'
 -- CAUSE: it was because of rows in portfolio_positions_data that had symbol = 'Pending Activity'
 -- FIXED: changed percentage_view_taxable_type to query data_view as it already filters these records
 
-select time, sum(percentage) 
+select time, sum(percentage)
 from percentage_view_taxable_type
 group by time
 -- having sum(percentage) != 100

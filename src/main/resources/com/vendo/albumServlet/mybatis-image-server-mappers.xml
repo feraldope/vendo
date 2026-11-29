@@ -19,10 +19,6 @@ mysql -u root -proot albumimages -e "describe images"
 | height      | smallint(5) unsigned | NO   |     | NULL              |                             |
 | modified    | bigint(20) unsigned  | NO   |     | NULL              |                             |
 | rgb_data    | char(40)             | NO   |     | NULL              |                             |
-| exifDate0   | bigint(20) unsigned  | YES  |     | NULL              |                             |
-| exifDate1   | bigint(20) unsigned  | YES  |     | NULL              |                             |
-| exifDate2   | bigint(20) unsigned  | YES  |     | NULL              |                             |
-| exifDate3   | bigint(20) unsigned  | YES  |     | NULL              |                             |
 +=============+======================+======+=====+===================+=============================+
 -->
 
@@ -45,11 +41,8 @@ mysql -u root -proot albumimages -e "describe images"
 			<arg column="width" javaType="_integer" />
 			<arg column="height" javaType="_integer" />
 			<arg column="modified" javaType="_long" />
+			<arg column="insert_date" javaType="java.sql.Timestamp" />
 			<arg column="rgb_data" javaType="String" />
-			<arg column="exifDate0" javaType="_long" />
-			<arg column="exifDate1" javaType="_long" />
-			<arg column="exifDate2" javaType="_long" />
-			<arg column="exifDate3" javaType="_long" />
 		</constructor>
 	</resultMap>
 
@@ -83,11 +76,10 @@ mysql -u root -proot albumimages -e "describe images"
 
 
 	<!-- each argument must be a column name from the database table definition -->
-	<sql id="imagesReadColumns">name_id, name_no_ext, sub_folder, bytes, width, height, modified, rgb_data, exifDate0, exifDate1, exifDate2, exifDate3</sql>
-	<sql id="imagesWriteColumns">name_no_ext, sub_folder, bytes, width, height, modified, rgb_data, exifDate0, exifDate1, exifDate2, exifDate3</sql>
+	<sql id="imagesReadColumns">name_id, name_no_ext, sub_folder, bytes, width, height, modified, insert_date, rgb_data</sql>
+	<sql id="imagesWriteColumns">name_no_ext, sub_folder, bytes, width, height, modified, rgb_data</sql>
 	<!-- each argument must represent a "getter" value from the corresponding class -->
-	<!--<sql id="imagesReadValues">#{nameId}, #{name}, #{subFolder}, #{numBytes}, #{width}, #{height}, #{modified}, #{rgbData}, #{exifDate0}, #{exifDate1}, #{exifDate2}, #{exifDate3}</sql>-->
-	<sql id="imagesWriteValues">#{name}, #{subFolder}, #{numBytes}, #{width}, #{height}, #{modified}, #{rgbData}, #{exifDate0}, #{exifDate1}, #{exifDate2}, #{exifDate3}</sql>
+	<sql id="imagesWriteValues">#{name}, #{subFolder}, #{numBytes}, #{width}, #{height}, #{modified}, #{rgbData}</sql>
 
 	<!-- each argument must be a column name from the database table definition -->
 	<sql id="imageCountsColumns">sub_folder, base_name, collapse_groups, image_count</sql>

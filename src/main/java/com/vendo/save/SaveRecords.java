@@ -24,7 +24,7 @@ public class SaveRecords
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public Integer size ()
+	public Integer getListSize ()
 	{
 		return _list.size ();
 	}

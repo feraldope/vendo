@@ -524,7 +524,7 @@ public class JRetirement {
 				double percentTaxFree = 100 * totalTaxFree / totalAllFunds;
 
 				totals.add(new FundResult("Total Bond", totalBond, percentBond));
-				totals.add(new FundResult("Total Cash/CDs", totalCash, percentCash, foundPendingActivity ? " <<< adjusted for " + PendingActivityString : ""));
+				totals.add(new FundResult("Total Cash/MM/CDs", totalCash, percentCash, foundPendingActivity ? " <<< adjusted for " + PendingActivityString : ""));
 				totals.add(new FundResult("Total Equity", totalEquity, percentEquity));
 				if (percentCrypto != 0. && percentCrypto != 100.) {
 					totals.add(new FundResult("Total Crypto", totalCrypto, percentCrypto));

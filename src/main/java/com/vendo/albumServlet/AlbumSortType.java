@@ -11,7 +11,6 @@ public enum AlbumSortType {
 	ByNone ("None", false, false, false),
 	ByName ("Name", true, false, false),
 	ByDate ("Date", true, false, false),
-	ByExif ("EXIF", true, false, false),
 	BySizeBytes ("Size (bytes)", true, true, true),
 	BySizeAvgBytes ("Size (avg bytes)", true, true, true),
 	BySizePixels ("Size (pixels)", true, true, false),

@@ -2,12 +2,6 @@
 
 package com.vendo.albumServlet;
 
-import com.drew.imaging.ImageMetadataReader;
-import com.drew.metadata.Metadata;
-import com.drew.metadata.exif.ExifIFD0Directory;
-import com.drew.metadata.exif.ExifSubIFDDirectory;
-import com.drew.metadata.iptc.IptcDirectory;
-import com.drew.metadata.xmp.XmpDirectory;
 import com.vendo.jpgUtils.JpgUtils;
 import com.vendo.vendoUtils.AlphanumComparator;
 import com.vendo.vendoUtils.VPair;
@@ -29,21 +23,23 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 
-public class AlbumImage implements Comparable<AlbumImage>
-{
+public class AlbumImage implements Comparable<AlbumImage> {
+	///////////////////////////////////////////////////////////////////////////
+	static {
+		Thread.setDefaultUncaughtExceptionHandler (new AlbumUncaughtExceptionHandler ());
+	}
+
 	///////////////////////////////////////////////////////////////////////////
 	//this ctor is used by mybatis
-	public AlbumImage (int nameId, String name, String subFolder, long numBytes, int width, int height, long modified, String rgbData,
-					   long exifDate0, long exifDate1, long exifDate2, long exifDate3)
-	{
+	public AlbumImage (int nameId, String name, String subFolder, long numBytes, int width, int height, long modified, Timestamp insertDate, String rgbData) {
 		String imagePath = AlbumFormInfo.getInstance ().getRootPath (false) + subFolder;
-		long[] exifDates = new long[] {exifDate0, exifDate1, exifDate2, exifDate3, 0, 0};
 
 		_nameId = nameId;
 		_name = name;
@@ -52,7 +48,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 		_height = height;
 		_modified = modified;
 		_rgbData = rgbData;
-		setExifDates (exifDates);
+		_insertDate = insertDate;
 
 		_subFolder = subFolder;
 		_imagePath = VendoUtils.appendSystemSlash(VendoUtils.toBackSlashes(imagePath));
@@ -76,8 +72,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 //TODO - replace with clone?
 /*unused?
 	///////////////////////////////////////////////////////////////////////////
-	public AlbumImage (AlbumImage image)
-	{
+	public AlbumImage (AlbumImage image) {
 		_nameId = image.getNameId ();
 		_name = image.getName ();
 		_namePlusAttrs = image.getNamePlusAttrs ();
@@ -88,7 +83,6 @@ public class AlbumImage implements Comparable<AlbumImage>
 		_modified = image.getModified ();
 		_rgbData = image.getRgbData ();
 		_modifiedString = image.getModifiedString ();
-		setExifDates (image.getExifDates ());
 
 		_subFolder = image.getSubFolder ();
 		_imagePath = image.getImagePath ();
@@ -113,8 +107,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//this ctor optionally reads the attributes from the image file on the disk
-	public AlbumImage (String name, String subFolder, boolean readAttrs)
-	{
+	public AlbumImage (String name, String subFolder, boolean readAttrs) {
 		AlbumProfiling.getInstance ().enter (7, subFolder, "ctor");
 
 		String nameWithExt = name + AlbumFormInfo._ImageExtension;
@@ -125,6 +118,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 		_subFolder = subFolder;
 		_imagePath = VendoUtils.appendSystemSlash(imagePath);
 		_file = new File (imagePath, nameWithExt);
+		_insertDate = null;
 
 		if (readAttrs) {
 			BasicFileAttributes attrs = null;
@@ -166,14 +160,13 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 			//convert exact RGB data to String
 			StringBuilder sb = new StringBuilder ();
+//TODO - convert to try-with-resources
 			Formatter formatter = new Formatter (sb, Locale.US);
 			for (int i : rgbIntArray) {
 				formatter.format("%08x", i); //note: writing integers - pixel data is four bytes : [A channel][R][G][B] and A channel is always 0xFF ??
 			}
 			_rgbData = sb.toString ();
 			formatter.close ();
-
-			setExifDates (readExifDates (_file));
 
 		} else {
 			_numBytes = -1;
@@ -190,16 +183,14 @@ public class AlbumImage implements Comparable<AlbumImage>
 	@Override
 	//required by Set<VPair<AlbumImage, AlbumImage>>
 	//note compareTo only operates on name
-	public int compareTo(AlbumImage other)
-	{
+	public int compareTo(AlbumImage other) {
 		return getName().compareToIgnoreCase(other.getName()); //TODO - is this correct sense??
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
 	@Override
-	public int hashCode ()
-	{
+	public int hashCode () {
 		if (_hashCode == -1) {
 			_hashCode = Objects.hash(getName(), getNumBytes(), getWidth(), getHeight(), getModified());
 		}
@@ -209,8 +200,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	@Override
-	public boolean equals (Object obj)
-	{
+	public boolean equals (Object obj) {
 		if (obj == this) {
 			return true;
 		}
@@ -257,14 +247,6 @@ public class AlbumImage implements Comparable<AlbumImage>
 		sb.append(getModifiedString());
 
 		if (full) { //typically true for servlet, false for CLI
-			int exifDateIndex = AlbumFormInfo.getInstance().getExifDateIndex();
-			String exifDateString = getExifDateString(exifDateIndex);
-			if (exifDateString.length() != 0) {
-				sb.append(HtmlNewline)
-				  .append("EXIF date: ")
-				  .append(exifDateString);
-			}
-
 			String tagStr = getTagString(collapseGroups);
 			if (tagStr.length() != 0) {
 				sb.append(HtmlNewline)
@@ -276,18 +258,8 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	//allow inexact matches
-	public boolean equalAttrs (AlbumImage image, boolean looseCompare, boolean ignoreBytes, boolean useExifDates, int exifDateIndex) {
-		if (useExifDates) {
-			return equalExifDates (image, exifDateIndex);
-		}
-
-		return equalAttrsStrict(image, ignoreBytes);
-	}
-
-	///////////////////////////////////////////////////////////////////////////
 	//check for exact match: bytes (optional), width, height, exact RGB data
-	private boolean equalAttrsStrict (AlbumImage image, boolean ignoreBytes) {
+	public boolean equalAttrs (AlbumImage image, boolean ignoreBytes) {
 		return (ignoreBytes || getNumBytes() == image.getNumBytes()) &&
 				getWidth() == image.getWidth() &&
 				getHeight() == image.getHeight() &&
@@ -332,27 +304,23 @@ public class AlbumImage implements Comparable<AlbumImage>
 	}
 
 	/////////////////////////////////////////////////////////////////////////
-	public int getNameId ()
-	{
+	public int getNameId () {
 		return _nameId;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getName ()
-	{
+	public String getName () {
 		return _name;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	public String getNameWithExt ()
-	{
+	public String getNameWithExt () {
 		return getName () + AlbumFormInfo._ImageExtension;
 	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized String getNamePlusAttrs ()
-	{
+	public synchronized String getNamePlusAttrs () {
 		if (_namePlusAttrs == null) {
 			_namePlusAttrs = getName () + "." + getModified () + "." + getNumBytes ();
 		}
@@ -362,8 +330,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-//	public synchronized String getNameFirstLettersLower ()
-//	{
+//	public synchronized String getNameFirstLettersLower () {
 //		if (_nameFirstLettersLower == null) {
 //			_nameFirstLettersLower = AlbumImageDao.getInstance ().getSubFolderFromImageName (getName ());
 //		}
@@ -373,8 +340,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized String getTagString (boolean collapseGroups)
-	{
+	public synchronized String getTagString (boolean collapseGroups) {
 		if (!collapseGroups) {
 			if (_tagString1 == null) {
 				String baseName1 = getBaseName (collapseGroups);
@@ -475,6 +441,11 @@ public class AlbumImage implements Comparable<AlbumImage>
 		return _modifiedString;
 	}
 
+	///////////////////////////////////////////////////////////////////////////
+	public Timestamp getInsertDate () {
+		return _insertDate;
+	}
+
 //TODO - fix this
 	///////////////////////////////////////////////////////////////////////////
 //	public int getCount () {
@@ -537,11 +508,11 @@ public class AlbumImage implements Comparable<AlbumImage>
 	public boolean isRgbDatExpectedSize (int size) {
 		if (getOrientation () == AlbumOrientation.ShowAny) {
 			//if we do not know the orientation, verify that the size is one of the valid values
-			return size == _RgbDatSizeSquare || size == _RgbDatSizeRectagular;
+			return size == _RgbDatSizeSquare || size == _RgbDatSizeRectangular;
 		} else if (getOrientation () == AlbumOrientation.ShowSquare) {
 			return size == _RgbDatSizeSquare;
 		} else {
-			return size == _RgbDatSizeRectagular;
+			return size == _RgbDatSizeRectangular;
 		}
 	}
 
@@ -814,8 +785,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//only keep R, G, and B data, not A data
-	private static ByteBuffer shrinkRgbData (int[] rawScaledImageData) //throws Exception
-	{
+	private static ByteBuffer shrinkRgbData (int[] rawScaledImageData) { //throws Exception
 		int numBytes = ((rawScaledImageData.length * 4) * 3) / 4;
 		ByteBuffer buffer = ByteBuffer.allocate (numBytes);
 
@@ -832,8 +802,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	///////////////////////////////////////////////////////////////////////////
 	//Creating a Buffered Image from an Image:
 	//original from: http://stackoverflow.com/questions/13605248/java-converting-image-to-bufferedimage
-	public static BufferedImage toBufferedImage (Image image)
-	{
+	public static BufferedImage toBufferedImage (Image image) {
 		if (image instanceof BufferedImage) {
 			return (BufferedImage) image;
 		}
@@ -856,8 +825,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 
 	///////////////////////////////////////////////////////////////////////////
 	//calculated on demand and cached
-	public synchronized void calculateScaledSize (int maxImageWidth, int maxImageHeight, int maxImageScalePercent)
-	{
+	public synchronized void calculateScaledSize (int maxImageWidth, int maxImageHeight, int maxImageScalePercent) {
 //		double maxImageScaleFactor = (double) AlbumFormInfo._maxImageScalePercent / 100;
 		double maxImageScaleFactor = (double) maxImageScalePercent / 100;
 
@@ -910,196 +878,6 @@ public class AlbumImage implements Comparable<AlbumImage>
 */
 	}
 
-	///////////////////////////////////////////////////////////////////////////
-	//validates values: invalid values are set to 0
-	//also calculates earliestExifDate and latestExifDate
-	private void setExifDates (long[] exifDates)
-	{
-		_exifDates = exifDates;
-
-		long earliestExifDate = Long.MAX_VALUE;
-		long latestExifDate = 0;
-
-		for (int ii = 0; ii < _NumFileExifDates; ii++) {
-			if (!isExifDateValid (_exifDates[ii])) {
-				_exifDates[ii] = 0;
-			}
-
-			if (_exifDates[ii] > 0) {
-				earliestExifDate = Math.min (_exifDates[ii], earliestExifDate);
-			}
-			latestExifDate = Math.max (_exifDates[ii], latestExifDate);
-		}
-
-		_exifDates[4] = (earliestExifDate < Long.MAX_VALUE ? earliestExifDate : 0);
-		_exifDates[5] = latestExifDate; //(latestExifDate > 0 ? latestExifDate : 0);
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	//calculated on demand and cached
-	public boolean hasExifDate ()
-	{
-		if (!_hasExifDateChecked) {
-			_hasExifDateChecked = true;
-
-			for (int ii = 0; ii < _NumFileExifDates; ii++) {
-				if (_exifDates[ii] > 0) {
-					_hasExifDate = true;
-					break;
-				}
-			}
-		}
-
-		return _hasExifDate;
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	public long getExifDate (int exifDateIndex)
-	{
-		return _exifDates[exifDateIndex];
-	}
-	private long[] getExifDates ()
-	{
-		return _exifDates;
-	}
-
-	//following methods are used by mybatis/AlbumImageResultMap
-	private long getExifDate0 ()
-	{
-		return _exifDates[0];
-	}
-	private long getExifDate1 ()
-	{
-		return _exifDates[1];
-	}
-	private long getExifDate2 ()
-	{
-		return _exifDates[2];
-	}
-	private long getExifDate3 ()
-	{
-		return _exifDates[3];
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	private boolean isExifDateValid (long exifDate)
-	{
-		final long maxValidExifDate = new GregorianCalendar ().getTimeInMillis () + (30L * 24 * 3600 * 1000); //30 days from now
-		final long minValidExifDate = new GregorianCalendar (1980, Calendar.JANUARY, 1).getTimeInMillis (); //first second of 1980
-
-		return (exifDate > minValidExifDate && exifDate < maxValidExifDate);
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	//each string calculated on demand and cached
-	//returns empty string if exifDate is not valid or 0 (i.e., not set)
-	private synchronized String getExifDateString (int exifDateIndex)
-	{
-		if (_exifDateStrings == null) {
-			_exifDateStrings = new String[_NumExifDates];
-		}
-
-		if (_exifDateStrings[exifDateIndex] == null) {
-			long exifDate = getExifDate (exifDateIndex);
-			if (isExifDateValid (exifDate)) {
-				_exifDateStrings[exifDateIndex] = _dateFormat.format (new Date (exifDate));
-			} else {
-				_exifDateStrings[exifDateIndex] = "";
-			}
-		}
-
-		return _exifDateStrings[exifDateIndex];
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	//ignore exifDates out of range
-	public boolean equalExifDates (AlbumImage image, int exifDateIndex)
-	{
-		long exifDate1 = getExifDate (exifDateIndex);
-		long exifDate2 = image.getExifDate (exifDateIndex);
-
-		if (exifDate1 == 0 || exifDate2 == 0) {
-			return false;
-		}
-
-		return (exifDate1 == exifDate2);
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	//ignore exifDates out of range
-	public int compareExifDates (AlbumImage image, int exifDateIndex)
-	{
-		long exifDate1 = getExifDate (exifDateIndex);
-		long exifDate2 = image.getExifDate (exifDateIndex);
-
-		if (exifDate1 == exifDate2) {
-			return 0;
-
-//		} else if (exifDate1 == 0 && exifDate2 != 0) {
-//			return 1;
-//
-//		} else if (exifDate1 != 0 && exifDate2 == 0) {
-//			return -1;
-
-		} else {
-			return (exifDate1 < exifDate2 ? 1 : -1);
-		}
-	}
-
-	///////////////////////////////////////////////////////////////////////////
-	//no validation
-	private long[] readExifDates (File file)
-	{
-		AlbumProfiling.getInstance ().enter (5);
-
-		long[] exifDates = new long[_NumExifDates];
-
-		Metadata metadata = null;
-		try {
-			metadata = ImageMetadataReader.readMetadata (file);
-		} catch (Exception ee) {
-//TODO - ignore some, but not all exceptions?
-			return exifDates;
-		}
-
-		try {
-			ExifSubIFDDirectory directory = metadata.getFirstDirectoryOfType (ExifSubIFDDirectory.class);
-			Date date = directory.getDate (ExifSubIFDDirectory.TAG_DATETIME_ORIGINAL);
-			exifDates[0] = date.getTime ();
-		} catch (Exception ee) {
-			//ignore
-		}
-
-		try {
-			ExifIFD0Directory directory = metadata.getFirstDirectoryOfType (ExifIFD0Directory.class);
-			Date date = directory.getDate (ExifIFD0Directory.TAG_DATETIME);
-			exifDates[1] = date.getTime ();
-		} catch (Exception ee) {
-			//ignore
-		}
-
-		try {
-			IptcDirectory directory = metadata.getFirstDirectoryOfType (IptcDirectory.class);
-			Date date = directory.getDate (IptcDirectory.TAG_DATE_CREATED);
-			int time = directory.getInt (IptcDirectory.TAG_TIME_CREATED);
-			exifDates[2] = date.getTime () + (time * 1000L); //this probably does not handle TZ correctly
-		} catch (Exception ee) {
-			//ignore
-		}
-
-		try {
-			XmpDirectory directory = metadata.getFirstDirectoryOfType (XmpDirectory.class);
-			Date date = directory.getDate (XmpDirectory.TAG_DATETIME_ORIGINAL);
-			exifDates[3] = date.getTime ();
-		} catch (Exception ee) {
-			//ignore
-		}
-
-		AlbumProfiling.getInstance ().exit (5);
-
-		return exifDates;
-	}
-
 
 	//members
 
@@ -1113,7 +891,7 @@ public class AlbumImage implements Comparable<AlbumImage>
 	private final String _rgbData;
 	private final String _subFolder;
 	private final String _imagePath;
-	private long[] _exifDates = null;
+	private final Timestamp _insertDate;
 
 	private File _file = null;
 	private String _namePlusAttrs = null;
@@ -1133,21 +911,15 @@ public class AlbumImage implements Comparable<AlbumImage>
 	private long _rgbHash = -1;
 	private int _rgbMinColor = -1;
 	private int _rgbMaxColor = -1;
-	private boolean _hasExifDateChecked = false;
-	private boolean _hasExifDate = false;
-	private String[] _exifDateStrings = null;
 	private String _modifiedString = null;
 	private AlbumOrientation _orientation = AlbumOrientation.ShowAny;
 
 	//for rgbDatFile
 	public static final int _RgbDatDimRectSmall = 96;
 	public static final int _RgbDatDimRectLarge = 144;
-	public static final int _RgbDatSizeRectagular = (_RgbDatDimRectSmall * _RgbDatDimRectLarge * 3) / 4;
+	public static final int _RgbDatSizeRectangular = (_RgbDatDimRectSmall * _RgbDatDimRectLarge * 3) / 4;
 	public static final int _RgbDatDimSquare = 120;
 	public static final int _RgbDatSizeSquare = (_RgbDatDimSquare * _RgbDatDimSquare * 3) / 4;
-
-	public static final int _NumExifDates = 6;		//4 exif dates read from database + 2 calculated
-	public static final int _NumFileExifDates = 4;	//4 exif dates read from database + 2 calculated
 
 //	public static final int SubFolderLength = 2;	//expected length of sub_folder column in various database tables
 

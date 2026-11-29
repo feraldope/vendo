@@ -61,8 +61,8 @@ public class SaveAppFrame extends JFrame
 		_layout = new GridBagLayout ();
 		setLayout (_layout);
 
-		int numRecords = _records.size ();
-		int tableColums = numRecords + 4;
+		int numRecords = _records.getListSize ();
+		int tableColumns = numRecords + 4;
 
 		_name = new JTextField[numRecords];
 		_startBalance = new JTextField[numRecords];
@@ -104,18 +104,18 @@ public class SaveAppFrame extends JFrame
 
 		gridRow++;
 		gridColumn = 0;
-		_tableHeaderArea = addTextArea (tableColums, 3, gridRow, gridColumn++, 5, 1, true, false);
+		_tableHeaderArea = addTextArea (tableColumns, 3, gridRow, gridColumn++, 5, 1, true, false);
 
 		gridRow++;
 		gridColumn = 0;
-		_tableArea = addTextArea (tableColums, 3, gridRow, gridColumn++, 5, 1, false, true);
+		_tableArea = addTextArea (tableColumns, 3, gridRow, gridColumn++, 5, 1, false, true);
 
 //System.out.println ("tab size=" + _tableArea.getTabSize ());
 
 /* todo - add footer info
 		gridRow++;
 		gridColumn = 0;
-		_tableFooterArea = addTextArea (tableColums, 1, gridRow, gridColumn++, 5, 1, false, false);
+		_tableFooterArea = addTextArea (tableColumns, 1, gridRow, gridColumn++, 5, 1, false, false);
 */
 
 		printTable ();
@@ -357,7 +357,7 @@ public class SaveAppFrame extends JFrame
 //todo - get char width and height values from system
 
 		int width = 20 + fieldWidthTotal * 16;
-		int height = 50 + (_records.size () + 2) * 23 + (yearsToLeaveRoomFor + 3) * 16;
+		int height = 50 + (_records.getListSize () + 2) * 23 + (yearsToLeaveRoomFor + 3) * 16;
 
 		return new Dimension (width, height);
 	}

@@ -1081,8 +1081,7 @@ public class GetUrl {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	private static String appendSlash(String dir) //append slash if necessary
-	{
+	private static String appendSlash(String dir) { //append slash if necessary
 		int lastChar = dir.charAt(dir.length() - 1);
 		if (lastChar != '/' && lastChar != '\\') {
 			dir += _slash;
@@ -1858,8 +1857,7 @@ public class GetUrl {
 	}
 
 	///////////////////////////////////////////////////////////////////////////
-	private void handlePauseAction ()
-	{
+	private void handlePauseAction () {
 		if (fileExists (_pauseFilename)) {
 			_log.debug ("GetUrl.handlePauseAction: pause file found: entering pause mode...");
 			while (fileExists (_pauseFilename)) {
@@ -1875,8 +1873,7 @@ public class GetUrl {
 	//original from: http://www.exampledepot.com/egs/java.awt.image/Image2Buf.html
 	//
 	// This method returns a BufferedImage with the contents of an image
-	public static BufferedImage toBufferedImage (Image image)
-	{
+	public static BufferedImage toBufferedImage (Image image) {
 		if (image instanceof BufferedImage) {
 			return (BufferedImage)image;
 		}

@@ -2,6 +2,7 @@
 
 package com.vendo.albumServlet;
 
+import com.vendo.vendoUtils.AlphanumComparator;
 import com.vendo.vendoUtils.VFileList;
 import com.vendo.vendoUtils.VendoUtils;
 import org.apache.logging.log4j.LogManager;
@@ -570,7 +571,7 @@ public class AlbumUtils {
 		Instant startInstant = Instant.now ();
 
 		String extension = "mp4";
-		final Pattern downloadPattern = Pattern.compile("^.*\\[(.*)\\].*." + extension + "$"); //intentionally greedy
+		final Pattern downloadPattern = Pattern.compile("^.*\\[(.*)\\].*." + extension + "$"); //intentionally greedy regex
 
 		List<NameComponentsDownload> downloadMp4Records;
 		try {
@@ -612,7 +613,12 @@ public class AlbumUtils {
 
 		String extension = "mp4";
 //		final Pattern downloadPattern = Pattern.compile("^\\d\\d-\\d\\d-\\d\\d([A-Z-]+).*." + extension + "$", Pattern.CASE_INSENSITIVE); //group 1 is middle part after date (group 1 includes dash)
-		final Pattern downloadPattern = Pattern.compile("^\\d\\d-\\d\\d-\\d\\d([A-Z]+).*." + extension + "$", Pattern.CASE_INSENSITIVE); //group 1 is middle part after date (group 1 does not include dash)
+
+		//Need to pick up both of these:
+		// 10-03-26FooBar
+		// 10-03-26-FooBar
+//		final Pattern downloadPattern = Pattern.compile("^\\d\\d-\\d\\d-\\d\\d([A-Z]+).*." + extension + "$", Pattern.CASE_INSENSITIVE); //group 1 is middle part after date (group 1 does not include dash)
+		final Pattern downloadPattern = Pattern.compile("^\\d\\d-\\d\\d-\\d\\d(?:|-)([A-Z-]+).*." + extension + "$", Pattern.CASE_INSENSITIVE); //group 1 is middle part after date (group 1 does not include dash) Note: (?:|-) is non-capturing group for dash or no dash
 
 		List<NameComponentsDownload> downloadMp4Records;
 		try {
@@ -624,6 +630,11 @@ public class AlbumUtils {
 		}
 		String elapsedString = "elapsed time: " + LocalTime.ofNanoOfDay(Duration.between(startInstant, Instant.now()).toNanos()).format(_dateTimeFormatter);
 		_log.debug("AlbumUtils.readAndProcessAllRecords: found " + downloadMp4Records.size() + " download mp4 records, " + elapsedString);
+
+		if (false) { //debugging - dump list to IDE Console
+			System.out.println("Found " + downloadMp4Records.size() + " records");
+			downloadMp4Records.stream().map(NameComponentsBase::getOriginalString).sorted(new AlphanumComparator()).forEach(System.out::println);
+		}
 
 /*
 		//check for matching files by prefix (similar) - this doesn't work quite right, so disabling for now

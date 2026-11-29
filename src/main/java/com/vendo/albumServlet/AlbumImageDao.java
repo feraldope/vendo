@@ -283,7 +283,6 @@ public class AlbumImageDao {
 			_albumImagesCountCache.clear();
 			_albumAlbumsCountCache.clear();
 			_albumAlbumsSizeCache.clear();
-			_albumImagesHasExifDataCache.clear();
 		}
 	}
 
@@ -696,7 +695,7 @@ public class AlbumImageDao {
 		AlbumProfiling.getInstance().enter(4, "part 9");
 
 		for (AlbumImageFileDetails fsDatFileDetail : fsDatFileDetails) {
-			if (fsDatFileDetail.getBytes() != AlbumImage._RgbDatSizeRectagular && fsDatFileDetail.getBytes() != AlbumImage._RgbDatSizeSquare) {
+			if (fsDatFileDetail.getBytes() != AlbumImage._RgbDatSizeRectangular && fsDatFileDetail.getBytes() != AlbumImage._RgbDatSizeSquare) {
 				String filePath = Paths.get(_rootPath, subFolder, fsDatFileDetail.getName() + ".dat").toString();
 				_log.warn("AlbumImageDao.syncFolder(" + subFolder + "): warning: invalid .dat file size (" + fsDatFileDetail.getBytes() + ") for: " + filePath);
 				imagesMissingOrBadDatFiles.add(new AlbumImage(fsDatFileDetail.getName(), subFolder, true)); //this AlbumImage ctor reads image from disk
@@ -917,7 +916,6 @@ public class AlbumImageDao {
 	public Collection<AlbumImage> doDir(String subFolder, AlbumFileFilter filter, Set<String> debugNeedsChecking, Map<String, Integer> debugCacheMiss) {
 		AlbumFormInfo form = AlbumFormInfo.getInstance();
 		AlbumOrientation orientation = form.getOrientation();
-		boolean sortByExifDate = (form.getSortType() == AlbumSortType.ByExif);
 
 		Collection<AlbumImage> imageDisplayList = new LinkedList<>();
 
@@ -930,13 +928,8 @@ public class AlbumImageDao {
 			for (AlbumImage image : imageList) {
 				String name = image.getName();
 
-				if (filter.accept(null, name)) {
-					//if sorting by exifDate, only include images that have at least one valid exifDate
-					if (!sortByExifDate || image.hasExifDate()) {
-						if (image.matchOrientation(orientation)) {
-							imageDisplayList.add(image);
-						}
-					}
+				if (filter.accept(null, name) && image.matchOrientation(orientation)) {
+					imageDisplayList.add(image);
 				}
 			}
 
@@ -1125,18 +1118,7 @@ public class AlbumImageDao {
 					_albumAlbumsSizeCache.put(subFolder, map1b);
 				}
 
-//TODO - add "warning: inconsistent numbering" so it can be displayed as a warning in the UI
-
-				{ //EXIF
-					Map<String, Boolean> albumHasExifDataMap = new HashMap<>();
-					for (AlbumImage image : images) {
-						if (image.hasExifDate()) {
-							albumHasExifDataMap.put(image.getBaseName(true), true);
-							albumHasExifDataMap.put(image.getBaseName(false), true);
-						}
-					}
-					_albumImagesHasExifDataCache.put(subFolder, albumHasExifDataMap);
-				}
+//TODO - (ALREADY DONE?) - add "warning: inconsistent numbering" so it can be displayed as a warning in the UI
 
 				AlbumImages.duplicatesCacheMaintenance(subFolder);
 			}
@@ -1313,25 +1295,6 @@ public class AlbumImageDao {
 		return numMatchingAlbums;
 	}
 */
-
-	///////////////////////////////////////////////////////////////////////////
-	//used by servlet
-	public boolean getAlbumHasExifData(String baseName, long unused /*sinceInMillis*/) {
-//TODO - this might? not work when image is in wrong subfolder (can happen when image is renamed prior to move)
-		boolean albumHasExifData = false;
-
-		try {
-			String subFolder = getSubFolderFromImageName(baseName);
-			Map<String, Boolean> albumsHasExifDataMap = _albumImagesHasExifDataCache.get(subFolder);
-			Boolean entry = albumsHasExifDataMap.get(baseName);
-			albumHasExifData = entry != null && entry;
-
-		} catch (Exception ee) {
-			_log.error("AlbumImageDao.getAlbumHasExifData(" + baseName + "): ", ee);
-		}
-
-		return albumHasExifData;
-	}
 
 	///////////////////////////////////////////////////////////////////////////
 	//used by CLI and servlet
@@ -2312,8 +2275,6 @@ public class AlbumImageDao {
 
 	//key = subfolder, value => Map with key of [Fh, Fh01, Fh02] and value of sum of image sizes in bytes for each
 	private static final Map<String, Map<String, Long>> _albumAlbumsSizeCache = new HashMap<> (_estimatedNumberOfSubFolders); //filled by getImagesFromCache()
-
-	private static final Map<String, Map<String, Boolean>> _albumImagesHasExifDataCache = new HashMap<> (_estimatedNumberOfSubFolders); //filled by getImagesFromCache()
 
 	private static final Map<String, String> _servletMisFiledImageErrorsMap = new ConcurrentHashMap<> (_estimatedNumberOfSubFolders);
 
